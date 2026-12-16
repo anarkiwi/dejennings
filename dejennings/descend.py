@@ -178,8 +178,10 @@ def _is_return(m, pc, t):
 
 # pylint: disable-next=too-many-locals
 def _resolve(st, oracle, roots, image, resolve, resolvers, extents_cells):
-    """``(resolved, facts, unresolved)`` of the computed transfers: oracle edges first, then
-    cloudchaymber's table resolution, then the ``resolvers``; each new target decoded."""
+    """``(resolved, facts, unresolved)`` of the computed transfers: each one's table targets
+    (cloudchaymber's table resolution, backward from the entries) with the oracle's edges,
+    ``facts`` the oracle's edges no table gives, then the ``resolvers``; each new target
+    decoded."""
     resolved, facts, unresolved, done = {}, set(), set(), set()
     edges = {}
     for p, q in oracle.edges if oracle is not None else ():
@@ -187,6 +189,9 @@ def _resolve(st, oracle, roots, image, resolve, resolvers, extents_cells):
     executed = np.zeros(0x10000, bool)
     if oracle is not None and oracle.executed:
         executed[np.fromiter(oracle.executed, np.int64) & 0xFFFF] = True
+    read_only = np.zeros(0x10000, bool)
+    if oracle is not None:
+        read_only = oracle.read() & ~oracle.written()
     owned_oracle = np.zeros(0x10000, bool)
     for pc in st.executed:
         owned_oracle[(pc + np.arange(int(LEN[st.m[pc]]))) & 0xFFFF] = True
@@ -213,18 +218,22 @@ def _resolve(st, oracle, roots, image, resolve, resolvers, extents_cells):
             )
         for t in todo:
             done.add(t)
-            found = {q for q in edges.get(t, ()) if not _is_return(st.m, t, q)}
-            if found:
-                facts |= {(t, q) for q in found}
-            elif tables is not None:
+            ran = {q for q in edges.get(t, ()) if not _is_return(st.m, t, q)}
+            table, plan = set(), None
+            if tables is not None:
                 plan = tables.plan(t)
                 if plan or st.m[t] not in (_RTS, _RTI):
                     got, cells = tables.targets(plan)
                     extents_cells[np.asarray(cells, np.int64)] = True
-                    found = {g for g in got if _plausible(st, g, tables, extents_cells)}
-                    if not found:
-                        unresolved.add(t)
-            elif st.m[t] not in (_RTS, _RTI):
+                    cand = {
+                        g
+                        for g in got
+                        if g in ran or _plausible(st, g, tables, extents_cells | read_only)
+                    }
+                    table = {g for g in cand if g in ran or not _mid_insn(st, g, cand)}
+            facts |= {(t, q) for q in ran - table}
+            found = ran | table
+            if not found and (plan or st.m[t] not in (_RTS, _RTI)):
                 unresolved.add(t)
             if found:
                 resolved.setdefault(t, set()).update(found)
@@ -239,9 +248,22 @@ def _resolve(st, oracle, roots, image, resolve, resolvers, extents_cells):
     return {t: tuple(sorted(g)) for t, g in resolved.items()}, facts, unresolved
 
 
+def _mid_insn(st, g, starts):
+    """Whether ``g`` is inside, not at the start of, an instruction decoded at a start of
+    ``st.insns`` or ``starts``."""
+    for k in (1, 2):
+        h = (g - k) & 0xFFFF
+        i = st.insns.get(h)
+        size = i.size if i is not None else int(LEN[st.m[h]]) if h in starts else 0
+        if size > k:
+            return True
+    return False
+
+
 def _plausible(st, g, tables, data):
     """Whether a statically resolved target may start code: a documented opcode other than
-    ``BRK``, not written, not a referenced object or table byte, inside the image."""
+    ``BRK``, not written, not a referenced object or table byte nor a byte the run only
+    reads (``data``), inside the image."""
     cells = (g + np.arange(int(LEN[st.m[g]]))) & 0xFFFF
     return not (
         int(st.m[g]) in _GARBAGE
@@ -464,7 +486,7 @@ def descend(
             _walk(st, seeds, progress_bar)
         tables = np.zeros(0x10000, bool)
         resolved, facts, unresolved = _resolve(
-            st, oracle, set(roots) | executed, image, resolve, resolvers, tables
+            st, oracle, set(roots), image, resolve, resolvers, tables
         )
         preds = _preds(st.insns, resolved)
         const = image & ~st.written
