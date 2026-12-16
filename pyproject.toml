@@ -1,0 +1,87 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "dejennings"
+version = "0.1.0"
+description = "A smart 6502/6510 disassembler for the C64: linear sweep and recursive descent from entries and run facts, byte classes, banking, labels, cross references, text and ACME source that reassembles byte-identically."
+readme = "README.md"
+requires-python = ">=3.12"
+license = { text = "Apache-2.0" }
+authors = [{ name = "Josh Bailey", email = "josh@overlyspecific.com" }]
+keywords = ["6502", "6510", "c64", "disassembler", "acme", "reverse-engineering"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Operating System :: POSIX :: Linux",
+    "License :: OSI Approved :: Apache Software License",
+    "Topic :: Software Development :: Disassemblers",
+]
+dependencies = [
+    "cloudchaymber>=0.12.0",
+    "jennings>=0.39.0",
+    "vagrant-moses>=0.32.0",
+    "numpy>=1.23",
+    "tqdm>=4.60",
+]
+
+[project.optional-dependencies]
+dev = ["pytest", "pytest-xdist", "pytest-cov", "pytest-timeout", "build", "black", "pylint", "pysayme>=0.9.0"]
+
+[project.scripts]
+dejennings = "dejennings.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/anarkiwi/dejennings"
+Repository = "https://github.com/anarkiwi/dejennings"
+
+[tool.setuptools.packages.find]
+include = ["dejennings*"]
+
+[tool.pytest.ini_options]
+timeout = 120
+
+[tool.coverage.run]
+source = ["dejennings"]
+
+[tool.black]
+line-length = 100
+
+[tool.pylint.main]
+jobs = 0
+
+[tool.pylint.format]
+max-line-length = 100
+
+[tool.pylint."messages control"]
+disable = [
+    "missing-module-docstring",
+    "missing-class-docstring",
+    "missing-function-docstring",
+    "too-few-public-methods",
+    "too-many-locals",
+    "too-many-branches",
+    "too-many-lines",
+    "too-many-instance-attributes",
+    "too-many-arguments",
+    "too-many-positional-arguments",
+    "too-many-return-statements",
+    "invalid-name",
+    "consider-using-f-string",
+]
+
+[tool.pysayme]
+roots = ["dejennings", "tests", "tools"]
+behaviour = true
+
+[tool.pysayme.ignore-dists]
+pytest = "test runner: tests call it, they do not reimplement it"
+pytest-xdist = "test runner plugin"
+pytest-cov = "test runner plugin"
+pytest-timeout = "test runner plugin"
+build = "packaging tool, never imported"
+black = "formatter, never imported"
+pylint = "linter, never imported"
+pysayme = "the gate itself"

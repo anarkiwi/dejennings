@@ -1,0 +1,301 @@
+"""dejennings: disassemble, cross-reference, search, summarise and trace C64 programs."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import sys
+
+from .acme import roundtrip, source
+from .descend import descend
+from .info import summary, summary_text
+from .labels import read_symbols
+from .linear import linear
+from .load import LoadError, load
+from .model import Extent, Oracle
+from .render import text
+from .xref import xrefs
+
+__all__ = ["main", "oracle_from_json"]
+
+
+class CliError(Exception):
+    """A usage error reported without a traceback."""
+
+
+def _addr(spec, names=None):
+    names = names or {}
+    m = re.fullmatch(r"\s*([^+\-\s]+)\s*(?:([+-])\s*(\S+))?\s*", spec)
+    if m is None:
+        raise CliError("bad address: %r" % spec)
+    try:
+        v = names[m[1]] if m[1] in names else int(m[1].lstrip("$").removeprefix("0x"), 16)
+        if m[2]:
+            v += int(m[3].lstrip("$"), 16) * (1 if m[2] == "+" else -1)
+    except ValueError as e:
+        raise CliError("bad address or unknown label: %r" % spec) from e
+    if not 0 <= v <= 0x10000:
+        raise CliError("address out of range: %r" % spec)
+    return v
+
+
+def _range(spec, names, count):
+    """``(lo, hi)`` of ``LO:HI``/``LO-HI``, ``LO+N`` or a bare ``LO`` (``count`` bytes)."""
+    if ":" in spec or "-" in spec:
+        lo, _, hi = spec.partition(":") if ":" in spec else spec.rpartition("-")
+        return _addr(lo, names), _addr(hi, names)
+    if "+" in spec:
+        lo, _, n = spec.rpartition("+")
+        return _addr(lo, names), min(0x10000, _addr(lo, names) + int(n))
+    lo = _addr(spec, names)
+    return lo, min(0x10000, lo + count)
+
+
+def oracle_from_json(data):
+    """An :class:`~dejennings.model.Oracle` from plain JSON (docs/api.md, *Oracle*)."""
+    return Oracle(
+        executed=frozenset(data.get("executed", ())),
+        edges=frozenset(tuple(e) for e in data.get("edges", ())),
+        fetches={int(a): frozenset(v) for a, v in data.get("fetches", {}).items()},
+        accesses={(pc, bool(st)): frozenset(at) for pc, st, at in data.get("accesses", ())},
+        entries=frozenset(data.get("entries", ())),
+    )
+
+
+def _json(path):
+    try:
+        with open(path, encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError) as e:
+        raise CliError(str(e)) from e
+
+
+def _context(args):
+    try:
+        img = load(args.image, None if args.base is None else _addr(args.base), args.kind)
+        for spec in args.overlay:
+            path, _, at = spec.rpartition("@")
+            with open(path, "rb") as f:
+                img.place(_addr(at), f.read())
+        names = {}
+        for path in args.labels:
+            names.update(read_symbols(path))
+    except (OSError, LoadError) as e:
+        raise CliError(str(e)) from e
+    for d in args.define:
+        name, eq, value = d.partition("=")
+        if not eq:
+            raise CliError("-D wants NAME=ADDR: %r" % d)
+        names[_addr(value)] = name
+    for e in args.entry:
+        img.entry(_addr(e, {n: a for a, n in names.items()}), "entry")
+    oracle = oracle_from_json(_json(args.facts)) if args.facts else None
+    extents = [Extent(**e) for e in _json(args.extents)] if args.extents else []
+    return img, names, oracle, extents
+
+
+def _listing(args, img, names, oracle, extents):
+    if getattr(args, "linear", False):
+        return linear(img, extents=extents, names=names)
+    return descend(
+        img,
+        oracle=oracle,
+        extents=extents,
+        resolve=not args.no_resolve,
+        prune=not args.no_prune,
+        follow_rom=args.follow_rom,
+        names=names,
+        progress=sys.stderr.isatty(),
+    )
+
+
+def cmd_dis(args, img, names, oracle, extents):
+    lst = _listing(args, img, names, oracle, extents)
+    if args.source:
+        out = source(lst)
+        if args.check:
+            roundtrip(lst, out)
+        sys.stdout.write(out)
+        return
+    inv = {n: a for a, n in lst.labels.items()}
+    windows = [_range(r, inv, args.count) for r in args.ranges]
+    for line in text(lst, bytes_column=not args.no_bytes).splitlines():
+        a = int(line[:4], 16)
+        if not windows or any(lo <= a < hi for lo, hi in windows):
+            print(line)
+
+
+def cmd_xref(args, img, names, oracle, extents):
+    lst = _listing(args, img, names, oracle, extents)
+    inv = {n: a for a, n in lst.labels.items()} | {n: a for a, n in names.items()}
+    want = [(a, a + 1) for a in (_addr(t, inv) for t in args.addresses)]
+    want += [_range(r, inv, 1) for r in args.range]
+    for x in xrefs(lst, oracle):
+        if want and not any(lo <= x.addr < hi for lo, hi in want):
+            continue
+        if args.io and x.io is None:
+            continue
+        print(
+            "%04X  %04X  %-7s %s%s" % (x.addr, x.pc, x.kind, x.io or "", "  fact" if x.fact else "")
+        )
+
+
+def cmd_find(args, img, names, oracle, extents):
+    del names, oracle, extents
+    if args.text is not None:
+        pattern = re.escape(args.text.encode("latin-1"))
+    else:
+        digits = re.sub(r"\s+", "", " ".join(args.pattern))
+        if not digits or len(digits) % 2 or not re.fullmatch(r"(?:[0-9a-fA-F]{2}|\?\?)*", digits):
+            raise CliError("bad pattern: %r" % digits)
+        pattern = b"".join(
+            b"." if digits[i] == "?" else re.escape(bytes([int(digits[i : i + 2], 16)]))
+            for i in range(0, len(digits), 2)
+        )
+    # pylint: disable-next=import-outside-toplevel
+    from .decode import insn_text
+
+    rx = re.compile(b"(?=" + pattern + b")", re.DOTALL)
+    for lo, hi in img.merged():
+        for m in rx.finditer(img.mem[lo:hi].tobytes()):
+            a = lo + m.start()
+            dis = "  " + insn_text(img.mem, a, upper=True)[1] if args.dis else ""
+            print("%04X%s" % (a, dis))
+
+
+def cmd_info(args, img, names, oracle, extents):
+    lst = _listing(args, img, names, oracle, extents)
+    s = summary(lst, img, oracle)
+    sys.stdout.write(json.dumps(s, indent=1) + "\n" if args.json else summary_text(s))
+
+
+def cmd_hex(args, img, names, oracle, extents):
+    del oracle, extents
+    windows = [_range(r, {n: a for a, n in names.items()}, 256) for r in args.ranges]
+    for lo, hi in windows or img.merged():
+        for a in range(lo, hi, 16):
+            row = img.mem[a : min(a + 16, hi)]
+            asc = "".join(chr(b) if 0x20 <= b < 0x7F else "." for b in row)
+            print("%04X  %-47s  %s" % (a, " ".join("%02X" % b for b in row), asc))
+
+
+def cmd_trace(args, img, names, oracle, extents):
+    del oracle, extents
+    # pylint: disable-next=import-outside-toplevel
+    from .trace import run_calls
+
+    calls = []
+    inv = {n: a for a, n in names.items()}
+    init = next((a for a, w in img.entries.items() if w in ("init", "sys", "pc")), None)
+    if args.init is not None:
+        if init is None:
+            raise CliError("no init entry: give --call")
+        calls.append(("INIT", init, (_addr(args.init) & 0xFF if args.init else 0, 0, 0)))
+    for spec in args.call:
+        addr, *regs = spec.split(":")
+        regs = [_addr(r) & 0xFF for r in regs] + [0, 0, 0]
+        calls.append((addr, _addr(addr, inv), tuple(regs[:3])))
+    play = next((a for a, w in img.entries.items() if w == "play"), None)
+    if args.play and play is None:
+        raise CliError("no play entry")
+    if not calls and not args.play:
+        raise CliError("nothing to run: give --call, --init or --play")
+    plays = [("PLAY", play, (0, 0, 0))] * args.play
+    out = run_calls(img.mem, calls, plays, args.max_cycles, names, args.quiet)
+    for line in out:
+        print(line)
+
+
+_RANGES = (("ranges",), {"nargs": "*", "metavar": "RANGE", "help": "LO:HI, LO-HI, LO+N or LO"})
+_DESCENT = [
+    (("--linear",), {"action": "store_true", "help": "linear sweep of the segments"}),
+    (("--no-prune",), {"action": "store_true", "help": "follow unreachable branch sides"}),
+    (("--no-resolve",), {"action": "store_true", "help": "no static jump-table resolution"}),
+    (("--follow-rom",), {"action": "store_true", "help": "decode into banked-in ROM"}),
+]
+_COMMANDS = {
+    "dis": (
+        cmd_dis,
+        "annotated listing (or ACME source) by recursive descent",
+        [
+            _RANGES,
+            (("-n", "--count"), {"type": int, "default": 64, "help": "bytes for a bare LO"}),
+            (("--no-bytes",), {"action": "store_true"}),
+            (("--source",), {"action": "store_true", "help": "emit ACME source"}),
+            (("--check",), {"action": "store_true", "help": "with --source: prove round trip"}),
+        ]
+        + _DESCENT,
+    ),
+    "xref": (
+        cmd_xref,
+        "instructions referencing addresses",
+        [
+            (("addresses",), {"nargs": "*", "metavar": "ADDR"}),
+            (("--range",), {"action": "append", "default": [], "metavar": "LO:HI"}),
+            (("--io",), {"action": "store_true", "help": "only I/O register accesses"}),
+        ]
+        + _DESCENT,
+    ),
+    "find": (
+        cmd_find,
+        "search for a byte pattern (?? wildcards) or text",
+        [
+            (("pattern",), {"nargs": "*", "metavar": "PATTERN"}),
+            (("--text",), {}),
+            (("--dis",), {"action": "store_true", "help": "disassemble at each match"}),
+        ],
+    ),
+    "info": (
+        cmd_info,
+        "segments, entries, code and data, I/O, SMC, vectors, unresolved jumps",
+        [(("--json",), {"action": "store_true"})] + _DESCENT,
+    ),
+    "hex": (cmd_hex, "hex dump", [_RANGES]),
+    "trace": (
+        cmd_trace,
+        "run calls on jennings and print each instruction",
+        [
+            (("--call",), {"action": "append", "default": [], "metavar": "ADDR[:A[:X[:Y]]]"}),
+            (("--init",), {"nargs": "?", "const": "", "metavar": "A"}),
+            (("--play",), {"type": int, "default": 0, "metavar": "N"}),
+            (("--max-cycles",), {"type": int, "default": 1_000_000}),
+            (("--quiet",), {"action": "store_true", "help": "summaries only"}),
+        ],
+    ),
+}
+
+
+def _parser():
+    image = argparse.ArgumentParser(add_help=False)
+    image.add_argument("image", metavar="IMAGE", help="PRG, SID, VICE snapshot, dump or PATH@ADDR")
+    image.add_argument("--base", metavar="ADDR", help="raw load address")
+    image.add_argument("--kind", choices=("prg", "sid", "vsf", "dump", "raw"))
+    image.add_argument("--overlay", action="append", default=[], metavar="PATH@ADDR")
+    image.add_argument("--labels", action="append", default=[], metavar="FILE")
+    image.add_argument("-D", dest="define", action="append", default=[], metavar="NAME=ADDR")
+    image.add_argument("--entry", action="append", default=[], metavar="ADDR")
+    image.add_argument("--facts", metavar="JSON", help="oracle run facts")
+    image.add_argument("--extents", metavar="JSON", help="memory extents")
+    ap = argparse.ArgumentParser(prog="dejennings", description=__doc__)
+    sub = ap.add_subparsers(dest="command", required=True)
+    for name, (fn, help_, spec) in _COMMANDS.items():
+        p = sub.add_parser(name, parents=[image], help=help_, description=help_)
+        for flags, kw in spec:
+            p.add_argument(*flags, **kw)
+        p.set_defaults(fn=fn)
+    return ap
+
+
+def main(argv=None):
+    args = _parser().parse_args(argv)
+    try:
+        args.fn(args, *_context(args))
+    except CliError as e:
+        print("dejennings: error: %s" % e, file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
