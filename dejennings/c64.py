@@ -40,8 +40,8 @@ _PORT_NAMES = {mm.CPU_DDR: "CPU_DDR", mm.CPU_PORT: "CPU_PORT"}
 
 @lru_cache(maxsize=None)
 def regions(bits):
-    """uint8 [16]: the region index (of ``vagrant_moses.memmap.REGIONS``) of each 4 KiB page under port
-    ``bits`` (the effective low three bits of ``$01``)."""
+    """The region index (of ``vagrant_moses.memmap.REGIONS``) of each page ``addr >> 12``
+    under port ``bits`` (the effective low three bits of ``$01``)."""
     basic, kernal, chargen, io = mm.banking(bits & 7)
     out = np.full(16, _RAM, np.uint8)
     if basic:
@@ -54,7 +54,8 @@ def regions(bits):
 
 
 def region(addr, bits):
-    """The region name (``vagrant_moses.memmap.REGIONS``) ``addr`` reads from under port ``bits``."""
+    """The region name (``vagrant_moses.memmap.REGIONS``) ``addr`` reads from under port
+    ``bits``."""
     return mm.REGIONS[regions(bits)[(addr & 0xFFFF) >> 12]]
 
 
