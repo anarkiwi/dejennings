@@ -1,0 +1,78 @@
+# Rules
+
+How dejennings decides what is code, what it is called and how it is written out.
+
+## Decoding
+
+- Lengths, stops and successors are cloudchaymber's (`flow.graph.LEN`, `STOPS`, `successors`).
+  `BRK`, `RTI`, `RTS`, `JMP (ind)` and `JAM` have no static successor; `JMP abs` goes to its
+  target; a `JSR` to its callee and its return site. Decoding wraps at `$FFFF`.
+- Illegal opcodes decode as their mnemonics.
+- Where the oracle fetched more than one opcode at an address, the instruction carries every
+  form (`Insn.forms`) and its successors are the union over them.
+
+## Descent
+
+- Roots: the given entries, the image's (header, `SYS`, `JMP` slots, snapshot PC), the
+  oracle's executed starts and entries, the pointers of `code`/`rts`/`vector`/`split`
+  extents, and the interrupt vectors the code installs.
+- Executed starts are decoded wherever they are. Other starts are decoded only inside `inside`
+  (default the loaded segments), outside extents, and where the bank maps RAM.
+- A transfer whose operand bytes a store writes (the oracle's stores, or a decoded store to the
+  operand's exact address) is computed: its image target is not followed.
+- Computed transfers (`JMP (ind)`, RTS/RTI dispatch, patched operands) take the oracle's edges
+  first; then `cloudchaymber.vsa.resolve.Tables` over constant memory (the loaded image minus
+  the I/O window and written bytes), keeping only targets that decode a documented opcode other
+  than `BRK`, are not written, are not a table byte and are loaded; then the `resolvers`.
+  A transfer with no target is listed in `unresolved`, never guessed. A plain `RTS`/`RTI` is a
+  return, not a computed transfer.
+- Pruning (on by default): `cloudchaymber.frontier.infeasible` over the decoded code, with the
+  oracle's stores and every decoded store's possible targets (an indexed store's 256 bytes) as
+  variable memory and nothing else held fixed. The sides it proves no path takes are left
+  undecoded and reported in `pruned`, with cloudchaymber's reason. Executed sides are never
+  candidates.
+
+## Banking and the C64
+
+- The CPU port's low three bits select what `$A000-$BFFF`, `$D000-$DFFF` and `$E000-$FFFF`
+  read (`vagrant_moses.memmap.banking`). Each start carries the set of port values reaching
+  it: entries take their port (PSID rule, `$37` otherwise), a store to `$01` sets the values
+  cloudchaymber's value-set step gives over the straight-line code before it (any value when
+  unknown or on a store to `$00`), calls return through `flow.graph.return_edges`.
+- A transfer into ROM under its bank is external (`rom`), named from the KERNAL jump table and
+  not followed unless `follow_rom` (which decodes the image's bytes there: overlay the ROM to
+  decode it). Into I/O it is external (`io`). Into memory not loaded it is `unloaded`. Where
+  the bank is several values that map differently, a loaded target is decoded and listed in
+  `bank_unknown`.
+- The I/O window (`vagrant_moses.cgen.VOLATILE`) is never constant memory for resolution.
+- Stores of known values to `$0314/$0315`, `$0316/$0317`, `$0318/$0319`, `$FFFA-$FFFF` install
+  vectors: their targets become entries (`irq`, `brk`, `nmi`, `reset`).
+- Operands name chip registers (`vagrant_moses.regnames`, mirrors as `NAME+$k`), the CPU port,
+  vectors and KERNAL entries, under the bank at the instruction; xrefs carry the register of
+  every I/O access.
+
+## Overlapping starts
+
+One decode is primary: executed starts first, then ascending addresses, each claiming bytes no
+earlier primary holds. Every other start is kept in `insns` and `overlaps`; its label is an
+equate `name = primary + k` in source and a comment on the primary's row in text. A start whose
+first byte no primary holds renders as data with its label.
+
+## Rows
+
+- An instruction row for each primary start that ends inside its span; one that its span cuts
+  (at `$FFFF` or a segment end) is a `cut` row of its bytes.
+- Extent rows: one per `stride` bytes (`bytes`) or per word.
+- Data rows: up to 8 bytes, or 32 printable ones, split at labels, extents, instructions and
+  changes between printable and other bytes.
+
+## ACME source
+
+- `!cpu 6510`, a `* = $XXXX` per span, label definitions on their own lines.
+- An opcode ACME would encode differently (`jennings.acme.canonical`), and a branch whose
+  target lies across `$FFFF`, is `!byte` with the instruction as a comment.
+- A symbol operand below `$100` carries ACME's size suffix (`+1` zero page, `+2` absolute); an
+  absolute hex operand below `$100` keeps four digits.
+- Every name used and not placed is an equate: labels inside an instruction as `owner + k`,
+  other labels and hardware names as their address.
+- `roundtrip` assembles with `jennings.acme.Acme` and compares every span with the image.

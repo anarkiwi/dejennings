@@ -1,0 +1,139 @@
+import json
+
+import pytest
+from conftest import IRQ_PROGRAM as PROGRAM
+
+import dejennings as dj
+from dejennings.cli import main, oracle_from_json
+from dejennings.info import summary, summary_text
+from dejennings.labels import default_labeler, read_symbols
+from dejennings.trace import run_calls
+from dejennings.xref import io_touched, xrefs
+
+
+@pytest.fixture(name="prg")
+def fixture_prg(asm, tmp_path):
+    img, sym = asm(PROGRAM)
+    lo, hi = img.merged()[0]
+    p = tmp_path / "p.prg"
+    p.write_bytes(bytes([lo & 0xFF, lo >> 8]) + img.mem[lo:hi].tobytes())
+    return p, sym
+
+
+def run(capsys, *argv):
+    code = main([str(a) for a in argv])
+    out = capsys.readouterr()
+    return code, out.out, out.err
+
+
+def test_dis_finds_entries_names_hardware_and_lists_vectors(prg, capsys):
+    p, sym = prg
+    code, out, _ = run(capsys, "dis", p, "--entry", "c000")
+    assert code == 0
+    assert "STA RAM_IRQ_VECTOR" in out and "INC VIC_EXTCOL" in out and "JSR CHROUT" in out
+    assert "IRQ_%04X:" % sym["irq"] in out
+    code, window, _ = run(capsys, "dis", p, "c000+2", "--entry", "c000", "--no-bytes")
+    assert window.splitlines() == ["C000  LC000: SEI", "C001         LDA #$13"]
+
+
+def test_dis_source_check_and_linear(prg, capsys):
+    p, _ = prg
+    code, out, _ = run(capsys, "dis", p, "--entry", "c000", "--source", "--check")
+    assert code == 0 and out.startswith("!cpu 6510")
+    code, out, _ = run(capsys, "dis", p, "--linear")
+    assert code == 0 and "SEI" in out
+
+
+def test_xref_and_io(prg, capsys):
+    p, sym = prg
+    _, out, _ = run(capsys, "xref", p, "--entry", "c000", "--io")
+    assert "D020" in out and "rmw" in out and "CIA1_ICR" in out
+    _, out, _ = run(capsys, "xref", p, "%04x" % sym["tab"], "--entry", "c000")
+    assert out.split()[:3] == ["%04X" % sym["tab"], "%04X" % (sym["start"] + 12), "read"]
+
+
+def test_info_text_and_json(prg, capsys):
+    p, sym = prg
+    _, out, _ = run(capsys, "info", p, "--entry", "c000")
+    assert "vector    $0314 -> $%04X" % sym["irq"] in out and "external" in out
+    _, out, _ = run(capsys, "info", p, "--entry", "c000", "--json")
+    s = json.loads(out)
+    assert s["vectors"] == {"$0314": ["$%04X" % sym["irq"]]} and "VIC_EXTCOL" in s["io"]
+
+
+def test_find_hex_and_errors(prg, capsys):
+    p, _ = prg
+    _, out, _ = run(capsys, "find", p, "8d ?? 03", "--dis")
+    assert out.splitlines()[0].endswith("STA $0314")
+    _, out, _ = run(capsys, "find", p, "--text", "zz")
+    assert out == ""
+    _, out, _ = run(capsys, "hex", p, "c000+4")
+    assert out.startswith("C000  78 A9")
+    code, _, err = run(capsys, "find", p, "8d ?")
+    assert code == 1 and "bad pattern" in err
+    code, _, err = run(capsys, "dis", p, "-D", "nope")
+    assert code == 1 and "NAME=ADDR" in err
+    code, _, err = run(capsys, "dis", p / "x")
+    assert code == 1
+
+
+def test_facts_extents_labels_and_defines(prg, capsys, tmp_path):
+    p, sym = prg
+    facts = tmp_path / "f.json"
+    facts.write_text(
+        json.dumps(
+            {
+                "executed": [sym["start"]],
+                "edges": [],
+                "fetches": {},
+                "accesses": [[sym["start"] + 11, 0, [sym["tab"]]]],
+                "entries": [],
+            }
+        )
+    )
+    ext = tmp_path / "e.json"
+    ext.write_text(json.dumps([{"start": sym["tab"], "end": sym["tab"] + 1, "name": "the_tab"}]))
+    labels = tmp_path / "l.txt"
+    labels.write_text("al C:%04X .tune_irq\n" % sym["irq"])
+    _, out, _ = run(
+        capsys, "dis", p, "--facts", facts, "--extents", ext, "--labels", labels, "-D", "go=c000"
+    )
+    assert "tune_irq:" in out and "the_tab:" in out and "go:" in out
+
+
+def test_trace(prg, capsys, asm):
+    p, _ = prg
+    code, out, _ = run(capsys, "trace", p, "--call", "c000")
+    assert code == 0 and "C000  SEI" in out and "cycles" in out
+    code, _, err = run(capsys, "trace", p)
+    assert code == 1 and "nothing to run" in err
+    img, _ = asm("* = $1000\n jmp init\n jmp play\ninit lda #1\n rts\nplay inc $d020\n rts\n")
+    lines = run_calls(img.mem, [("INIT", 0x1000, (0, 0, 0))], [("PLAY", 0x1003, (0, 0, 0))] * 2)
+    assert lines[-1].startswith("PLAY $1003") and any("INC $D020" in x for x in lines)
+    quiet = run_calls(img.mem, [("INIT", 0x1000, (0, 0, 0))], quiet=True)
+    assert len(quiet) == 1
+
+
+def test_trace_sid_init_and_play(capsys, tmp_path):
+    head = bytearray(0x7C)
+    head[:4] = b"PSID"
+    head[4:16] = bytes([0, 2, 0, 0x7C, 0x10, 0, 0x10, 0, 0x10, 0x03, 0, 1])
+    p = tmp_path / "t.sid"
+    p.write_bytes(bytes(head) + b"\x4c\x06\x10\x4c\x06\x10\x60")
+    code, out, _ = run(capsys, "trace", p, "--init", "--play", "2", "--quiet")
+    assert code == 0 and out.count("PLAY $1003") == 2 and out.startswith("INIT $1000")
+
+
+def test_library_pieces(asm):
+    img, sym = asm(PROGRAM)
+    img.entry(sym["start"], "init")
+    lst = dj.descend(img)
+    refs = xrefs(lst)
+    assert io_touched(refs)["VIC_EXTCOL"] == {"rmw"}
+    s = summary(lst, img)
+    assert "vector    $0314" in summary_text(s)
+    o = oracle_from_json({"accesses": [[sym["irq"], 0, [0xD012]]]})
+    assert any(x.fact and x.io == "VIC_RASTER" for x in xrefs(lst, o))
+    assert default_labeler(0x1234, frozenset({"nmi"})) == "NMI_1234"
+    assert default_labeler(0x1234, frozenset({"table"})) == "D1234"
+    assert read_symbols("foo = $1234\n\tbar\t= $c000\n") == {0x1234: "foo", 0xC000: "bar"}
