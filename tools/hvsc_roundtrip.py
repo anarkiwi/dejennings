@@ -83,7 +83,7 @@ def one(path):
             rec[name + "_insns"] = len(lst.insns)
             if name == "descend":
                 rec["unresolved"] = len(lst.unresolved)
-                rec["pruned"] = len(lst.pruned)
+                rec["unreachable"] = len(lst.unreachable)
                 rec["overlaps"] = len(lst.overlaps)
                 rec["vectors"] = len(lst.vectors)
         except Exception as e:  # pylint: disable=broad-exception-caught

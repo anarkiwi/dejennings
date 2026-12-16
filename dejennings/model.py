@@ -145,8 +145,8 @@ class Row:
 
 @dataclass(frozen=True)
 class Listing:  # pylint: disable=too-many-instance-attributes
-    """A disassembly of the 64 KiB ``mem``: instructions, byte classes, labels, rows and
-    what descent found (entries, resolutions, unresolved transfers, pruned sides, external
+    """A disassembly of the memory image ``mem``: instructions, byte classes, labels, rows and
+    what descent found (entries, resolutions, unresolved transfers, unreachable sides, external
     transfers, banks, installed vectors); each field in docs/api.md."""
 
     mem: np.ndarray
@@ -161,7 +161,7 @@ class Listing:  # pylint: disable=too-many-instance-attributes
     resolved: Mapping = field(default_factory=dict)
     facts: frozenset = frozenset()
     unresolved: tuple = ()
-    pruned: Mapping = field(default_factory=dict)
+    unreachable: Mapping = field(default_factory=dict)
     external: Mapping = field(default_factory=dict)
     bank: np.ndarray | None = None
     bank_unknown: tuple = ()

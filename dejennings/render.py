@@ -61,9 +61,9 @@ def comments(lst, insn):
         out.append("resolved from " + ",".join("$%04X" % t for t in vias))
     if insn.pc in lst.unresolved:
         out.append("unresolved")
-    for (b, t), why in sorted(lst.pruned.items()):
+    for (b, t), why in sorted(lst.unreachable.items()):
         if b == insn.pc:
-            out.append("never to $%04X: %s" % (t, why))
+            out.append("unreachable $%04X: %s" % (t, why))
     if len(insn.forms) > 1 or insn.forms and insn.forms[0] != insn.op:
         out.append("forms " + ",".join("$%02X" % f for f in insn.forms))
     if insn.pc in lst.bank_unknown:

@@ -49,13 +49,13 @@ def test_tables_and_rts_dispatch_resolve_by_value(asm):
     assert sym["a1"] not in lst.insns and not lst.unresolved
 
 
-def test_forced_branch_side_is_pruned_and_reported(asm):
+def test_forced_branch_side_is_unreachable_and_reported(asm):
     lst, sym = listing(asm, DISPATCH, "a1")
     bcc = sym["a1"] + 1
-    assert (bcc, bcc + 2) in lst.pruned and bcc + 2 not in lst.insns
+    assert (bcc, bcc + 2) in lst.unreachable and bcc + 2 not in lst.insns
     assert sym["a2"] in lst.insns
     kept, _ = listing(asm, DISPATCH, "a1", prune=False)
-    assert bcc + 2 in kept.insns and not kept.pruned
+    assert bcc + 2 in kept.insns and not kept.unreachable
 
 
 def test_brk_stops_and_its_padding_is_data(asm):

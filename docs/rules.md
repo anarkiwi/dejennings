@@ -26,10 +26,11 @@ How dejennings decides what is code, what it is called and how it is written out
   than `BRK`, are not written, are not a table byte and are loaded; then the `resolvers`.
   A transfer with no target is listed in `unresolved`, never guessed. A plain `RTS`/`RTI` is a
   return, not a computed transfer.
-- Pruning (on by default): `cloudchaymber.frontier.infeasible` over the decoded code, with the
+- Unreachable sides (`prune`, on by default): `cloudchaymber.frontier.infeasible` (its name until
+  cloudchaymber's next release) over the decoded code, with the
   oracle's stores and every decoded store's possible targets (an indexed store's 256 bytes) as
   variable memory and nothing else held fixed. The sides it proves no path takes are left
-  undecoded and reported in `pruned`, with cloudchaymber's reason. Executed sides are never
+  undecoded and reported in `unreachable`, with cloudchaymber's reason. Executed sides are never
   candidates.
 
 ## Banking and the C64

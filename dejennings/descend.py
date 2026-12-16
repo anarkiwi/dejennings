@@ -1,5 +1,5 @@
 """Recursive descent from entries and oracle facts, on cloudchaymber's per-instruction flow,
-computed-transfer resolution and branch infeasibility, following the CPU port's banking."""
+computed-transfer resolution and unreachable branch sides, following the CPU port's banking."""
 
 from __future__ import annotations
 
@@ -317,7 +317,7 @@ def _vectors(m, insns, preds, const, bank):
 
 
 def _prune(st, roots, resolved, oracle):
-    """``{(branch, target): why}`` of the branch sides cloudchaymber proves no path takes,
+    """``{(branch, target): why}`` of the branch sides cloudchaymber proves unreachable,
     over the decoded code taken as the code that runs."""
     starts = set(st.insns)
     edges = flow_edges(st.insns, resolved, sides=False)
@@ -413,7 +413,7 @@ def descend(
     labeler=None,
     progress=False,
 ):
-    """The recursive-descent :class:`~dejennings.model.Listing` of ``mem`` (a 64 KiB image or
+    """The recursive-descent :class:`~dejennings.model.Listing` of ``mem`` (a memory image or
     an :class:`~dejennings.load.Image`) from ``entries`` and the ``oracle``'s facts; every
     argument is optional (docs/api.md, *descend*)."""
     img = mem if isinstance(mem, Image) else None
@@ -507,7 +507,7 @@ def descend(
         labeler=labeler,
         facts=frozenset(facts),
         unresolved=tuple(sorted(unresolved)),
-        pruned=dict(pruned),
+        unreachable=dict(pruned),
         external=external,
         bank=bank_arr,
         bank_unknown=tuple(sorted(st.unknown)),

@@ -1,5 +1,5 @@
 """A listing's summary: segments, entries, code and data bytes, I/O touched, self-modified
-sites, interrupt vectors installed, unresolved transfers and pruned branch sides."""
+sites, interrupt vectors installed, unresolved transfers and unreachable branch sides."""
 
 from __future__ import annotations
 
@@ -30,7 +30,7 @@ def summary(lst, img=None, oracle=None):
         "external": {"$%04X" % pc: ["$%04X" % t, w] for pc, (t, w) in lst.external.items()},
         "resolved": {"$%04X" % t: ["$%04X" % g for g in gs] for t, gs in lst.resolved.items()},
         "unresolved": ["$%04X" % a for a in lst.unresolved],
-        "pruned": {"$%04X->$%04X" % s: w for s, w in sorted(lst.pruned.items())},
+        "unreachable": {"$%04X->$%04X" % s: w for s, w in sorted(lst.unreachable.items())},
         "bank_unknown": ["$%04X" % a for a in lst.bank_unknown],
     }
 
@@ -63,8 +63,8 @@ def summary_text(s):
         out.append("resolved  %s -> %s" % (t, ",".join(gs)))
     for a in s["unresolved"]:
         out.append("unresolved %s" % a)
-    for side, why in s["pruned"].items():
-        out.append("pruned    %s  %s" % (side, why))
+    for side, why in s["unreachable"].items():
+        out.append("unreachable  %s  %s" % (side, why))
     for a in s["bank_unknown"]:
         out.append("bank?     %s" % a)
     return "\n".join(out) + "\n"

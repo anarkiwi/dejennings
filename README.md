@@ -5,7 +5,7 @@ file declares and from run facts, byte classes (code, operand, data, self-modifi
 tables, I/O), CPU-port banking, hardware and KERNAL names, cross references, and text or ACME
 source that jennings' assembler turns back into the same bytes.
 
-It sits above cloudchaymber (instruction flow, value sets, resolution and infeasibility),
+It sits above cloudchaymber (instruction flow, value sets, resolution and unreachable branch sides),
 jennings (the ACME assembler) and vagrant-moses (the C64 memory map), as described in
 deity-informant's [docs/stack.md](https://github.com/anarkiwi/deity-informant/blob/main/docs/stack.md).
 Run facts and memory extents enter as plain data.
@@ -25,7 +25,7 @@ dejennings dis dump.bin@0801 --entry 080d --facts facts.json --extents tables.js
 import dejennings as dj
 
 img = dj.load("tune.sid")                      # PRG, PSID/RSID, VICE snapshot, dump, PATH@ADDR
-lst = dj.descend(img)                          # entries, banking, resolution, pruning by default
+lst = dj.descend(img)                          # entries, banking, resolution, unreachable sides by default
 print(dj.text(lst))
 dj.roundtrip(lst)                              # raises unless the ACME source reassembles exactly
 lst = dj.descend(img, oracle=dj.Oracle(executed=..., edges=...), extents=[dj.Extent(...)])

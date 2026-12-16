@@ -10,7 +10,7 @@ from `ROOT/C64Music` by seed `S`, stratified by the first two directory levels, 
 Each tune runs in a worker process under a per-tune limit (`slow` when it is reached); records
 go to `DIR/seedS-nN.jsonl` (default `out/hvsc/`, gitignored), one JSON object per tune with
 each run's outcome (`ok`, `roundtrip`, `load`, `slow` or the exception and function), time,
-instruction count, and descent's unresolved transfers, pruned sides, overlaps and installed
+instruction count, and descent's unresolved transfers, unreachable sides, overlaps and installed
 vectors. A round-trip failure is a dejennings bug to fix, never an exception to allow.
 
 ## Results
@@ -24,4 +24,4 @@ Seed 1, `-n 500` (499 after stratified rounding), two workers, dejennings 0.1.0:
 
 Descent time above a second is cloudchaymber's `frontier.infeasible` (its `ranges.analyse`):
 the slowest tunes take under 0.1 s with `prune=False`. 114 tunes keep 182 unresolved
-transfers between them; 1334 branch sides were pruned; 30 tunes install interrupt vectors.
+transfers between them; 1334 branch sides were proven unreachable; 30 tunes install interrupt vectors.

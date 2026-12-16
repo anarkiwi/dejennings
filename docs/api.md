@@ -67,7 +67,7 @@ statically. The CLI reads a JSON list of these fields.
 | `entries` | `{address: why}`: given, header, slot, vector installs, oracle, table pointers |
 | `resolved`, `facts` | `{transfer: targets}` of computed transfers; the `(transfer, target)` the oracle gave |
 | `unresolved` | computed transfers without a target |
-| `pruned` | `{(branch, target): why}` sides cloudchaymber proves infeasible, left undecoded |
+| `unreachable` | `{(branch, target): why}` sides cloudchaymber proves unreachable, left undecoded |
 | `external` | `{pc: (target, why)}` transfers not followed: `rom`, `io`, `unloaded` |
 | `bank`, `bank_unknown` | int16 [65536] port low bits per start (-1 unknown, -2 not code); starts reached with several banks |
 | `vectors` | `{vector: targets}` interrupt vectors the code installs |

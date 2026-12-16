@@ -210,7 +210,7 @@ def cmd_trace(args, img, names, oracle, extents):
 _RANGES = (("ranges",), {"nargs": "*", "metavar": "RANGE", "help": "LO:HI, LO-HI, LO+N or LO"})
 _DESCENT = [
     (("--linear",), {"action": "store_true", "help": "linear sweep of the segments"}),
-    (("--no-prune",), {"action": "store_true", "help": "follow infeasible branch sides"}),
+    (("--no-prune",), {"action": "store_true", "help": "follow unreachable branch sides"}),
     (("--no-resolve",), {"action": "store_true", "help": "no static jump-table resolution"}),
     (("--follow-rom",), {"action": "store_true", "help": "decode into banked-in ROM"}),
 ]

@@ -5,7 +5,7 @@
 dejennings owns disassembly: an image (plus optional run facts, extents and symbols) turned into
 instructions, byte classes, labels and cross references, rendered as text and as ACME source
 with a proven round trip, and the disassembling CLI. It decides nothing about what code does:
-successors, lengths, value sets, computed targets and infeasible branch sides are
+successors, lengths, value sets, computed targets and unreachable branch sides are
 cloudchaymber's; the C64's memory map, banking, register names and volatile window are
 vagrant-moses'; the assembler is jennings'. It runs code only in `dejennings trace`, on
 jennings' 6510. It never imports awhbitahl or darc-cyty: their facts and extents arrive as
@@ -23,7 +23,7 @@ primitives: `flow.graph.LEN`/`STOPS`/`successors`/`return_edges`/`instruction_by
 | `c64` | vagrant-moses glue: regions per port, names, vectors, PSID ports, I/O mask |
 | `decode` | `decode`, `insn_text` (py65 text), `CANONICAL` (opcodes ACME re-encodes) |
 | `linear` | `linear`, `sweep` |
-| `descend` | the descent driver: walk, resolution, banking, vector installs, pruning |
+| `descend` | the descent driver: walk, resolution, banking, vector installs, unreachable sides |
 | `values` | value sets stored to the port and vectors, by `vsa.step` over straight-line code |
 | `build` | primary decodes, byte classes, labels, rows |
 | `labels` | the naming hook, symbol-file readers |
@@ -49,14 +49,14 @@ feature. unitracker-* are out of scope.
 | awhbitahl | `facts.LENGTH` | `decode.LEN` (cloudchaymber `flow.graph.LEN`) |
 | pysidtracker | `disasm.disassemble`, `entry_labels`, rows `(addr, raw, text)` | `linear(load(sid))`: INIT/PLAY labels from the header; `Listing.rows` |
 | pysidtracker | `variants._decode`/`_disassembler` normalised instructions | `decode(m, pc).shape()`, `insn_text` |
-| pysidtracker | `relocate.walk_code` (descent in `[lo, hi)`, forced `CLC;BCC`-style branches end paths) | `descend(..., inside=[(lo, hi)])`: forced sides pruned by cloudchaymber infeasibility, on by default |
+| pysidtracker | `relocate.walk_code` (descent in `[lo, hi)`, forced `CLC;BCC`-style branches end paths) | `descend(..., inside=[(lo, hi)])`: forced sides proven unreachable by cloudchaymber, on by default |
 | pysidtracker | `relocate_operands` relocation operands | `Listing.primary()` `Insn.size == 3` and `Insn.operand`; `Klass.OPERAND` |
 | pysidtracker | `codescan` masked byte patterns | `dejennings find` (`??` wildcards); player signatures stay in pysidtracker |
 | pysidtracker | `bytegrammar` byte-stream grammars | stays (data grammars); `Listing.klass` delimits code from data for it |
 | pysidtracker | `paths.StaticCode` (static CFG, normalised forms, written operands as data) | `Listing.edges()`, `Insn.shape()`, `Klass.SMC_OPERAND` |
 | pysidtracker | `pathfuzz` `OP_LEN`, data masks | `decode.LEN`; `Listing.klass & Klass.DATA` |
 | pysidtracker | `mos6502.OP_LEN`, `disasm_len` | `decode.LEN` |
-| gravity-inversion | `tools/disasm.py` (coverage run, `Listing`, `instruction_bytes`, one-way branches) | `descend(img, oracle=Oracle(certified facts))`, `Listing.code_bytes()`, `Listing.pruned` |
+| gravity-inversion | `tools/disasm.py` (coverage run, `Listing`, `instruction_bytes`, one-way branches) | `descend(img, oracle=Oracle(certified facts))`, `Listing.code_bytes()`, `Listing.unreachable` |
 | gravity-inversion | `copies.instructions` (regex over listing text) | `Listing.primary()`: structured `Insn` (pc, size, mnemonic, `operand_text`) |
 | gravity-inversion | `ledger` (unrun code candidates, `Disassembler` on left-overs) | `Klass.UNRUN`, unclassed bytes, `linear` over left-over spans |
 | gravity-inversion | `entries` (`JMP` slot tables beside init/play, vectors) | `load` SID `slot` entries; `Listing.vectors` |
@@ -106,7 +106,7 @@ cloudchaymber 0.12.0 primitives dejennings would use and that are missing:
   starts as `executed` and builds `stored` itself (decoded stores' operand addresses and
   indexed spans); a static form taking decoded starts would state that contract. Its
   `ranges.analyse` dominates descent time on large players; a flags-only analysis would make
-  pruning cheap.
+  proving sides unreachable cheap.
 - The straight-line value-set run (`vsa.resolve._run`, `_View`) is private; `values.replay`
   steps `vsa.step` itself.
 - `flow.graph.successors` reads the opcode from the image; descent substitutes each fetched

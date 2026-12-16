@@ -191,8 +191,8 @@ def build(
     marks=None,
     **found,
 ):
-    """The :class:`Listing` of ``insns`` (``{pc: Insn}``) over the 64 KiB ``m``; ``found``
-    passes descent's findings through (``facts``, ``unresolved``, ``pruned``, ...)."""
+    """The :class:`Listing` of ``insns`` (``{pc: Insn}``) over the memory image ``m``; ``found``
+    passes descent's findings through (``facts``, ``unresolved``, ``unreachable``, ...)."""
     insns = dict(sorted(insns.items()))
     entries, resolved, names = dict(entries or {}), dict(resolved or {}), dict(names or {})
     written = np.zeros(0x10000, bool) if written is None else written
