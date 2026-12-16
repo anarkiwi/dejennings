@@ -9,7 +9,6 @@ import numpy as np
 from cloudchaymber.masks import mask
 from vagrant_moses import memmap as mm
 from vagrant_moses import regnames
-from vagrant_moses.cgen import VOLATILE
 from vagrant_moses.kernal import JUMP_TABLE
 
 __all__ = [
@@ -63,7 +62,7 @@ def region(addr, bits):
 
 def io_mask():
     """bool [65536]: the I/O window vagrant-moses treats as volatile (never constant data)."""
-    return mask(VOLATILE)
+    return mask(mm.VOLATILE)
 
 
 def psid_port(addr):

@@ -6,16 +6,17 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 import numpy as np
-from cloudchaymber.flow.graph import return_edges
-from cloudchaymber.frontier import infeasible
+from cloudchaymber.flow.graph import LEN, return_edges
+from cloudchaymber.frontier import unreachable
 from cloudchaymber.isa import ILLEGAL_OPCODES, is_rmw, is_store
 from cloudchaymber.vsa import FALLTHRU, TAKEN, bits
 from cloudchaymber.vsa.resolve import Tables
 from tqdm import tqdm
+from vagrant_moses import memmap as mm
 
 from . import c64
 from .build import build
-from .decode import LEN, as_image, decode
+from .decode import as_image, decode
 from .load import Image
 from .model import Klass, Oracle, flow_edges
 from .values import stored_values
@@ -324,14 +325,14 @@ def _prune(st, roots, resolved, oracle):
     if oracle is not None:
         edges |= set(oracle.edges)
     stored = np.flatnonzero(st.written | _static_written(st.insns, indexed=True)).tolist()
-    return infeasible(
+    return unreachable(
         st.m.tobytes(),
         starts,
         edges,
         sorted(roots),
         stored=stored,
+        volatile=mm.VOLATILE,
         fetches=dict(st.fetches),
-        fixed=(),
     )
 
 

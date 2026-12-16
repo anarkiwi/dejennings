@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 import numpy as np
+from cloudchaymber.flow.graph import LEN
 
 from .build import build
-from .decode import LEN, as_image, decode
+from .decode import as_image, decode
 from .load import Image
 
 __all__ = ["linear", "sweep"]

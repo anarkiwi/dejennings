@@ -12,7 +12,6 @@ from .model import Insn
 
 __all__ = [
     "CANONICAL",
-    "LEN",
     "STOPS",
     "as_image",
     "decode",

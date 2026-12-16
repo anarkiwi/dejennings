@@ -26,8 +26,8 @@ How dejennings decides what is code, what it is called and how it is written out
   than `BRK`, are not written, are not a table byte and are loaded; then the `resolvers`.
   A transfer with no target is listed in `unresolved`, never guessed. A plain `RTS`/`RTI` is a
   return, not a computed transfer.
-- Unreachable sides (`prune`, on by default): `cloudchaymber.frontier.infeasible` (its name until
-  cloudchaymber's next release) over the decoded code, with the
+- Unreachable sides (`prune`, on by default): `cloudchaymber.frontier.unreachable` over the decoded
+  code, with the
   oracle's stores and every decoded store's possible targets (an indexed store's 256 bytes) as
   variable memory and nothing else held fixed. The sides it proves no path takes are left
   undecoded and reported in `unreachable`, with cloudchaymber's reason. Executed sides are never
@@ -45,7 +45,7 @@ How dejennings decides what is code, what it is called and how it is written out
   decode it). Into I/O it is external (`io`). Into memory not loaded it is `unloaded`. Where
   the bank is several values that map differently, a loaded target is decoded and listed in
   `bank_unknown`.
-- The I/O window (`vagrant_moses.cgen.VOLATILE`) is never constant memory for resolution.
+- The I/O window (`vagrant_moses.memmap.VOLATILE`) is never constant memory for resolution.
 - Stores of known values to `$0314/$0315`, `$0316/$0317`, `$0318/$0319`, `$FFFA-$FFFF` install
   vectors: their targets become entries (`irq`, `brk`, `nmi`, `reset`).
 - Operands name chip registers (`vagrant_moses.regnames`, mirrors as `NAME+$k`), the CPU port,

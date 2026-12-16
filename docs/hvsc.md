@@ -22,6 +22,6 @@ Seed 1, `-n 500` (499 after stratified rounding), two workers, dejennings 0.1.0:
 | descend | 499/499 | 0.47 s | 60.0 s |
 | linear | 499/499 | 0.07 s | 1.5 s |
 
-Descent time above a second is cloudchaymber's `frontier.infeasible` (its `ranges.analyse`):
+Descent time above a second is cloudchaymber's `frontier.unreachable` (its `ranges.analyse`):
 the slowest tunes take under 0.1 s with `prune=False`. 114 tunes keep 182 unresolved
 transfers between them; 1334 branch sides were proven unreachable; 30 tunes install interrupt vectors.
