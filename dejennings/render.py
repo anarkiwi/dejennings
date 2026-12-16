@@ -7,6 +7,7 @@ from cloudchaymber.isa import s8
 
 from . import c64
 from .decode import operand_text
+from .model import Klass
 
 __all__ = ["Namer", "comments", "row_bytes", "text"]
 
@@ -57,7 +58,7 @@ def comments(lst, insn):
     if insn.pc in lst.resolved:
         out.append("-> " + ",".join("$%04X" % t for t in lst.resolved[insn.pc]))
     vias = sorted(t for t, gs in lst.resolved.items() if insn.pc in gs)
-    if vias:
+    if vias and not lst.klass[insn.pc] & Klass.EXECUTED:
         out.append("resolved from " + ",".join("$%04X" % t for t in vias))
     if insn.pc in lst.unresolved:
         out.append("unresolved")

@@ -279,3 +279,62 @@ def test_io_rom_and_vector_classes(asm):
     assert lst.klass[0x0314] & Klass.VECTOR and lst.klass[0x0315] & Klass.VECTOR
     ram, _ = listing(asm, "* = $c000\nstart lda #$34\n sta $01\n lda $d020\n rts\n")
     assert not ram.klass[0xD020] & Klass.IO
+
+
+SPLIT = """
+* = $1000
+start   {touch}
+        lda $10
+        and #1
+        tax
+        lda lo,x
+        sta $fb
+        lda hi,x
+        sta $fc
+via     jmp ($00fb)
+h0      lda #$00
+        rts
+h1      iny
+        rts
+lo      !byte <h0, <h1
+hi      !byte >h0, >h1
+"""
+
+
+def _ran_to_h1(asm, touch="nop", reads=()):
+    """``SPLIT`` with an oracle of the run through ``h1``: its executed starts and edges."""
+    img, sym = asm(SPLIT.format(touch=touch))
+    img.entry(sym["start"], "entry")
+    path = sorted(pc for pc in dj.descend(img).insns if sym["start"] <= pc <= sym["via"])
+    path += [sym["h1"], sym["h1"] + 1]
+    edges = set(zip(path, path[1:]))
+    accesses = {(sym["start"], False): frozenset(reads)} if reads else {}
+    o = Oracle(executed=frozenset(path), edges=frozenset(edges), accesses=accesses)
+    return dj.descend(img, oracle=o), sym
+
+
+def test_an_executed_transfer_resolves_its_table_past_executed_starts(asm):
+    """A run's edge does not stand in for the table: the table's untaken target is resolved
+    too, its backward path running through executed code, and only the run's edges no table
+    gives are facts."""
+    lst, sym = _ran_to_h1(asm)
+    assert lst.resolved[sym["via"]] == (sym["h0"], sym["h1"])
+    assert sym["h0"] in lst.insns and (sym["via"], sym["h1"]) not in lst.facts
+
+
+def test_a_target_the_run_only_reads_is_data(asm):
+    """A table target whose bytes the run reads and never writes is not taken."""
+    lst, sym = _ran_to_h1(asm, "lda h0+1", reads=[0])
+    assert lst.resolved[sym["via"]] == (sym["h0"], sym["h1"])
+    _, sym = asm(SPLIT.format(touch="lda h0+1"))
+    lst, sym = _ran_to_h1(asm, "lda h0+1", reads=[sym["h0"] + 1])
+    assert lst.resolved[sym["via"]] == (sym["h1"],) and sym["h0"] not in lst.insns
+
+
+def test_a_target_inside_a_decoded_instruction_is_not_taken(asm):
+    """Of table targets ``h0`` and ``h0+1``, the one inside ``h0``'s instruction is dropped."""
+    src = SPLIT.format(touch="nop").replace("lda #$00", "lda #$ea")
+    src = src.replace("lo      !byte <h0, <h1", "lo      !byte <h0, <h0+1")
+    src = src.replace("hi      !byte >h0, >h1", "hi      !byte >h0, >h0+1")
+    lst, sym = listing(asm, src)
+    assert lst.resolved[sym["via"]] == (sym["h0"],)

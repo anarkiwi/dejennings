@@ -4,7 +4,7 @@ docs/rules.md and docs/design.md, before changing anything.
 
 ## Boundaries
 
-- Successors, lengths, value sets, computed targets and infeasible sides are cloudchaymber's;
+- Successors, lengths, value sets, computed targets and unreachable sides are cloudchaymber's;
   the C64 memory map, banking, names and volatile window are vagrant-moses'; the assembler is
   jennings'. A primitive missing there is listed in docs/design.md (*Gaps*), not rebuilt here.
 - Run facts and extents enter as plain data (`Oracle`, `Extent`); never import awhbitahl or

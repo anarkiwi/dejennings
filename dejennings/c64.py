@@ -9,12 +9,10 @@ import numpy as np
 from cloudchaymber.masks import mask
 from vagrant_moses import memmap as mm
 from vagrant_moses import regnames
-from vagrant_moses.cgen import VOLATILE
 from vagrant_moses.kernal import JUMP_TABLE
 
 __all__ = [
     "DEFAULT_PORT",
-    "REGIONS",
     "VECTORS",
     "hardware_name",
     "io_mask",
@@ -26,7 +24,6 @@ __all__ = [
 ]
 
 DEFAULT_PORT = mm.BANK_DEFAULT
-REGIONS = ("ram", "basic", "kernal", "chargen", "io")
 _RAM, _BASIC, _KERNAL, _CHARGEN, _IO = range(5)
 
 #: ``{lo byte address: (name, kind)}`` of the vectors code installs to take interrupts.
@@ -43,8 +40,8 @@ _PORT_NAMES = {mm.CPU_DDR: "CPU_DDR", mm.CPU_PORT: "CPU_PORT"}
 
 @lru_cache(maxsize=None)
 def regions(bits):
-    """uint8 [16]: the region index (of :data:`REGIONS`) of each 4 KiB page under port
-    ``bits`` (the effective low three bits of ``$01``)."""
+    """The region index (of ``vagrant_moses.memmap.REGIONS``) of each page ``addr >> 12``
+    under port ``bits`` (the effective low three bits of ``$01``)."""
     basic, kernal, chargen, io = mm.banking(bits & 7)
     out = np.full(16, _RAM, np.uint8)
     if basic:
@@ -57,13 +54,14 @@ def regions(bits):
 
 
 def region(addr, bits):
-    """The region name (:data:`REGIONS`) ``addr`` reads from under port ``bits``."""
-    return REGIONS[regions(bits)[(addr & 0xFFFF) >> 12]]
+    """The region name (``vagrant_moses.memmap.REGIONS``) ``addr`` reads from under port
+    ``bits``."""
+    return mm.REGIONS[regions(bits)[(addr & 0xFFFF) >> 12]]
 
 
 def io_mask():
     """bool [65536]: the I/O window vagrant-moses treats as volatile (never constant data)."""
-    return mask(VOLATILE)
+    return mask(mm.VOLATILE)
 
 
 def psid_port(addr):
@@ -102,7 +100,7 @@ def hardware_name(addr, bits):
     for a mirror), the CPU port or a vector; ``None`` for anything else."""
     if addr in _PORT_NAMES:
         return _PORT_NAMES[addr]
-    kind = REGIONS[regions(bits)[addr >> 12]] if bits is not None else "io"
+    kind = mm.REGIONS[regions(bits)[addr >> 12]] if bits is not None else "io"
     if kind == "io" and mm.IO_BASE <= addr <= mm.IO_LAST:
         reg = regnames.lookup(addr)
         if reg is None:
