@@ -17,11 +17,38 @@ from .model import Extent, Oracle
 from .render import text
 from .xref import xrefs
 
-__all__ = ["main", "oracle_from_json"]
+__all__ = ["FrontEnd", "main", "oracle_from_json"]
 
 
 class CliError(Exception):
     """A usage error reported without a traceback."""
+
+
+class FrontEnd:
+    """A front end's hooks into :func:`main` (docs/api.md, *CLI*). Subclass it and override
+    any of: :meth:`options` adds the front end's options to every command (and its help),
+    :meth:`load` gives IMAGE's ``Image``, and :meth:`facts` gives the run facts and extents.
+    Each may raise :class:`~dejennings.load.LoadError`, reported as a usage error."""
+
+    #: The heading of the front end's options in each command's help.
+    title = "front-end options"
+
+    def options(self, group):
+        """Add the front end's options to ``group`` (an ``argparse`` argument group)."""
+        del group
+
+    def load(self, args, loader, path, base, kind):
+        """IMAGE's ``Image`` and entries: ``loader(path, base, kind)`` by default; ``args``
+        holds every option, the front end's included."""
+        del args
+        return loader(path, base, kind)
+
+    def facts(self, args, img):
+        """``(oracle, extents)`` of ``img`` once ``--overlay`` and ``--entry`` are in place:
+        an :class:`~dejennings.model.Oracle` (``None``: none) and a list of
+        :class:`~dejennings.model.Extent`, added to those of ``--facts`` and ``--extents``."""
+        del args, img
+        return None, []
 
 
 def _addr(spec, names=None):
@@ -71,9 +98,10 @@ def _json(path):
         raise CliError(str(e)) from e
 
 
-def _context(args, loader):
+def _context(args, loader, front):
     try:
-        img = loader(args.image, None if args.base is None else _addr(args.base), args.kind)
+        base = None if args.base is None else _addr(args.base)
+        img = front.load(args, loader, args.image, base, args.kind)
         for spec in args.overlay:
             path, _, at = spec.rpartition("@")
             with open(path, "rb") as f:
@@ -92,7 +120,13 @@ def _context(args, loader):
         img.entry(_addr(e, {n: a for a, n in names.items()}), "entry")
     oracle = oracle_from_json(_json(args.facts)) if args.facts else None
     extents = [Extent(**e) for e in _json(args.extents)] if args.extents else []
-    return img, names, oracle, extents
+    try:
+        given, more = front.facts(args, img)
+    except LoadError as e:
+        raise CliError(str(e)) from e
+    if given is not None and oracle is not None:
+        raise CliError("the run gives the facts: drop --facts")
+    return img, names, given if oracle is None else oracle, extents + list(more)
 
 
 def _listing(args, img, names, oracle, extents):
@@ -266,7 +300,8 @@ _COMMANDS = {
 }
 
 
-def _parser(prog):
+def _parser(prog, front=None):
+    front = front or FrontEnd()
     image = argparse.ArgumentParser(add_help=False)
     image.add_argument("image", metavar="IMAGE", help="PRG, VICE snapshot, dump or PATH@ADDR")
     image.add_argument("--base", metavar="ADDR", help="raw load address")
@@ -277,6 +312,7 @@ def _parser(prog):
     image.add_argument("--entry", action="append", default=[], metavar="ADDR")
     image.add_argument("--facts", metavar="JSON", help="oracle run facts")
     image.add_argument("--extents", metavar="JSON", help="memory extents")
+    front.options(image.add_argument_group(front.title))
     ap = argparse.ArgumentParser(prog=prog, description=__doc__)
     sub = ap.add_subparsers(dest="command", required=True)
     for name, (fn, help_, spec) in _COMMANDS.items():
@@ -287,13 +323,15 @@ def _parser(prog):
     return ap
 
 
-def main(argv=None, loader=load, prog="dejennings"):
+def main(argv=None, loader=load, prog="dejennings", front=None):
     """Run a command. ``loader(path, base, kind)`` gives the :class:`~dejennings.load.Image`
     of IMAGE and its entries (default :func:`~dejennings.load.load`), raising
-    :class:`~dejennings.load.LoadError`: a container format's front end passes its own."""
-    args = _parser(prog).parse_args(argv)
+    :class:`~dejennings.load.LoadError`: a container format's front end passes its own.
+    ``front`` (a :class:`FrontEnd`) adds options, loading and run facts of its own."""
+    front = front or FrontEnd()
+    args = _parser(prog, front).parse_args(argv)
     try:
-        args.fn(args, *_context(args, loader))
+        args.fn(args, *_context(args, loader, front))
     except CliError as e:
         print("%s: error: %s" % (prog, e), file=sys.stderr)
         return 1

@@ -122,6 +122,15 @@ under the bank at the instruction.
 Descent options: `--linear`, `--no-prune`, `--no-resolve`, `--follow-rom`. Long jobs show tqdm
 progress on a terminal.
 
-`dejennings.cli.main(argv, loader=load, prog="dejennings")`: `loader(path, base, kind)` gives
-IMAGE's `Image` and entries, raising `LoadError`. A container format's front end (`pysidtracker
-dis`) passes its own and gets every command.
+`dejennings.cli.main(argv, loader=load, prog="dejennings", front=None)`: `loader(path, base,
+kind)` gives IMAGE's `Image` and entries, raising `LoadError`. A container format's front end
+(`pysidtracker dis`) passes its own and gets every command.
+
+`front`, a `dejennings.cli.FrontEnd` subclass, hooks a front end into every command. Each hook may
+raise `LoadError`, which is reported as a usage error:
+
+| Hook | Does |
+|---|---|
+| `title`, `options(group)` | add the front end's options to every command, under `title` in its help |
+| `load(args, loader, path, base, kind)` | IMAGE's `Image` (default `loader(path, base, kind)`); `args` holds every option |
+| `facts(args, img)` | `(oracle, extents)`: an `Oracle` (or `None`) and `Extent`s, after `--overlay` and `--entry` are in `img`. Its extents add to `--extents`; its oracle and `--facts` exclude each other |
