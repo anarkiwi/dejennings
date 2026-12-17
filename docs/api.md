@@ -14,7 +14,7 @@ import dejennings as dj
 |---|---|---|
 | `PATH@ADDR`, `base=` | raw bytes at `ADDR` | `--entry` only |
 | PRG | two-byte load address | a BASIC stub at `$0801`: its `SYS` target (`vagrant_moses.kernal.sys_addr`), the stub an extent `BASIC` |
-| VICE snapshot (`.vsf`) | the `C64MEM` module's RAM and port, the `MAINCPU` PC | `pc` |
+| VICE snapshot (`.vsf`) | the `C64MEM` module's RAM and port (`header` `port`, `port_data`, `port_dir`), the `MAINCPU` PC and registers (`header` `a`, `x`, `y`, `sp`, `p`) | `pc` |
 | 64 KiB dump | all memory at `$0000` | `--entry` only |
 
 `Image.place(lo, data)` adds a segment (overlays; wraps at `$FFFF`); `Image.entry(addr, why,
