@@ -14,17 +14,20 @@ Run facts and memory extents enter as plain data.
 
 ```
 pip install dejennings
-dejennings info tune.sid          # segments, entries, code/data bytes, I/O, SMC, vectors, unresolved
+dejennings info game.prg          # segments, entries, code/data bytes, I/O, SMC, vectors, unresolved
 dejennings dis game.prg           # annotated listing from the BASIC SYS line
-dejennings dis tune.sid --source --check > tune.a   # ACME source, round trip proven
-dejennings xref tune.sid --io     # which code touches which chip register
+dejennings dis game.prg --source --check > game.a   # ACME source, round trip proven
+dejennings xref game.prg --io     # which code touches which chip register
 dejennings dis dump.bin@0801 --entry 080d --facts facts.json --extents tables.json --labels syms.txt
 ```
+
+A PSID/RSID goes through pysidtracker (`pysidtracker dis tune.sid ...`), which reads the
+header, builds the image and its entries, and runs these commands.
 
 ```python
 import dejennings as dj
 
-img = dj.load("tune.sid")                      # PRG, PSID/RSID, VICE snapshot, dump, PATH@ADDR
+img = dj.load("game.prg")                      # PRG, VICE snapshot, dump, PATH@ADDR
 lst = dj.descend(img)                          # entries, banking, resolution, unreachable sides by default
 print(dj.text(lst))
 dj.roundtrip(lst)                              # raises unless the ACME source reassembles exactly
@@ -37,7 +40,6 @@ lst = dj.descend(img, oracle=dj.Oracle(executed=..., edges=...), extents=[dj.Ext
 - [docs/rules.md](docs/rules.md): how descent, banking, overlaps, data rows and ACME source are decided.
 - [docs/design.md](docs/design.md): place in the stack, what each consumer's own disassembler
   maps to, and the gaps in cloudchaymber and vagrant-moses.
-- [docs/hvsc.md](docs/hvsc.md): `tools/hvsc_roundtrip.py`, the seeded HVSC round trip.
 
 ## Development
 

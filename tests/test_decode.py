@@ -1,23 +1,25 @@
+import json
+from pathlib import Path
+
 import numpy as np
 import pytest
 from cloudchaymber.isa import OPCODES
-from jennings.devices.mpu6502 import MPU
-from jennings.disassembler import Disassembler
-from jennings.utils.addressing import AddressParser
 
 from dejennings import decode, insn_text
 from dejennings.decode import CANONICAL, as_image
+
+#: ``{opcode: [[size, text with labels], [size, text]]}`` of py65's disassembler (as jennings
+#: 0.39.0 shipped it) at ``$1234`` over the operand bytes ``$0A $10``.
+PY65 = json.loads((Path(__file__).parent / "data" / "py65_text.json").read_text())
 
 
 @pytest.mark.parametrize("op", range(256))
 def test_insn_text_matches_py65_disassembler(op):
     mem = bytearray(0x10000)
     mem[0x1234:0x1237] = bytes([op, 0x0A, 0x10])
-    labels = {0x100A: "here", 0x0A: "zp"}
-    mpu = MPU(memory=mem)
-    want = Disassembler(mpu, AddressParser(labels={n: a for a, n in labels.items()}))
-    assert insn_text(mem, 0x1234, labels) == want.instruction_at(0x1234)
-    assert insn_text(mem, 0x1234) == Disassembler(MPU(memory=mem)).instruction_at(0x1234)
+    labelled, plain = PY65["%02x" % op]
+    assert insn_text(mem, 0x1234, {0x100A: "here", 0x0A: "zp"}) == tuple(labelled)
+    assert insn_text(mem, 0x1234) == tuple(plain)
 
 
 def test_upper_case_hex():

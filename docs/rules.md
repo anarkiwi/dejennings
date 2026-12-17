@@ -37,7 +37,7 @@ How dejennings decides what is code, what it is called and how it is written out
 
 - The CPU port's low three bits select what `$A000-$BFFF`, `$D000-$DFFF` and `$E000-$FFFF`
   read (`vagrant_moses.memmap.banking`). Each start carries the set of port values reaching
-  it: entries take their port (PSID rule, `$37` otherwise), a store to `$01` sets the values
+  it: entries take the port the image gives them (`$37` otherwise), a store to `$01` sets the values
   cloudchaymber's value-set step gives over the straight-line code before it (any value when
   unknown or on a store to `$00`), calls return through `flow.graph.return_edges`.
 - A transfer into ROM under its bank is external (`rom`), named from the KERNAL jump table and

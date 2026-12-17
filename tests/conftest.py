@@ -1,20 +1,7 @@
-import os
-from pathlib import Path
-
 import pytest
 from jennings.acme import Acme
 
 import dejennings as dj
-
-GI = Path(os.environ.get("DEJENNINGS_GI", "/scratch/claude/anarkiwi/re/gravity-inversion"))
-HVSC = Path(os.environ.get("DEJENNINGS_HVSC", "/scratch/datasets/hvsc"))
-CURATED = {
-    "commando": GI / "tunes" / "commando" / "build" / "ref.sid",
-    "automatas": GI / "fixtures" / "Automatas.sid",
-    "ghouls": GI / "fixtures" / "Ghouls_n_Ghosts.sid",
-    "incoherent": GI / "fixtures" / "Incoherent_Nightmare_tune_2.sid",
-    "emomyst": GI / "fixtures" / "Emomyst.sid",
-}
 
 IRQ_PROGRAM = """
 * = $c000

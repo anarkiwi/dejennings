@@ -114,14 +114,24 @@ def test_trace(prg, capsys, asm):
     assert len(quiet) == 1
 
 
-def test_trace_sid_init_and_play(capsys, tmp_path):
-    head = bytearray(0x7C)
-    head[:4] = b"PSID"
-    head[4:16] = bytes([0, 2, 0, 0x7C, 0x10, 0, 0x10, 0, 0x10, 0x03, 0, 1])
-    p = tmp_path / "t.sid"
-    p.write_bytes(bytes(head) + b"\x4c\x06\x10\x4c\x06\x10\x60")
-    code, out, _ = run(capsys, "trace", p, "--init", "--play", "2", "--quiet")
-    assert code == 0 and out.count("PLAY $1003") == 2 and out.startswith("INIT $1000")
+def test_loader_gives_the_image_and_its_entries(capsys, asm):
+    img, _ = asm("* = $1000\n jmp init\n jmp play\ninit lda #1\n rts\nplay inc $d020\n rts\n")
+    img.entry(0x1000, "init").entry(0x1003, "play")
+    seen = []
+
+    def loader(path, base, kind):
+        seen.append((path, base, kind))
+        if path == "bad":
+            raise dj.LoadError("not a tune")
+        return img
+
+    argv = ["trace", "t.sid", "--init", "--play", "2", "--quiet"]
+    assert main(argv, loader=loader) == 0
+    out = capsys.readouterr().out
+    assert out.count("PLAY $1003") == 2 and out.startswith("INIT $1000")
+    assert seen == [("t.sid", None, None)]
+    assert main(["dis", "bad"], loader=loader, prog="front") == 1
+    assert capsys.readouterr().err == "front: error: not a tune\n"
 
 
 def test_library_pieces(asm):
