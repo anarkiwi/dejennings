@@ -1,7 +1,7 @@
 """What people have, as an image of the whole address space with its segments and entries:
 raw bytes at a load address, a PRG (with its BASIC ``SYS`` line), a VICE snapshot or a memory
-dump. Containers of other formats (a PSID/RSID is pysidtracker's) build an :class:`Image` and its entries
-themselves."""
+dump. Containers of other formats (a PSID/RSID is pysidtracker's) build an :class:`Image` and
+its entries themselves."""
 
 from __future__ import annotations
 
