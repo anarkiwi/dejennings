@@ -71,9 +71,9 @@ def _json(path):
         raise CliError(str(e)) from e
 
 
-def _context(args):
+def _context(args, loader):
     try:
-        img = load(args.image, None if args.base is None else _addr(args.base), args.kind)
+        img = loader(args.image, None if args.base is None else _addr(args.base), args.kind)
         for spec in args.overlay:
             path, _, at = spec.rpartition("@")
             with open(path, "rb") as f:
@@ -266,18 +266,18 @@ _COMMANDS = {
 }
 
 
-def _parser():
+def _parser(prog):
     image = argparse.ArgumentParser(add_help=False)
-    image.add_argument("image", metavar="IMAGE", help="PRG, SID, VICE snapshot, dump or PATH@ADDR")
+    image.add_argument("image", metavar="IMAGE", help="PRG, VICE snapshot, dump or PATH@ADDR")
     image.add_argument("--base", metavar="ADDR", help="raw load address")
-    image.add_argument("--kind", choices=("prg", "sid", "vsf", "dump", "raw"))
+    image.add_argument("--kind", choices=("prg", "vsf", "dump", "raw"))
     image.add_argument("--overlay", action="append", default=[], metavar="PATH@ADDR")
     image.add_argument("--labels", action="append", default=[], metavar="FILE")
     image.add_argument("-D", dest="define", action="append", default=[], metavar="NAME=ADDR")
     image.add_argument("--entry", action="append", default=[], metavar="ADDR")
     image.add_argument("--facts", metavar="JSON", help="oracle run facts")
     image.add_argument("--extents", metavar="JSON", help="memory extents")
-    ap = argparse.ArgumentParser(prog="dejennings", description=__doc__)
+    ap = argparse.ArgumentParser(prog=prog, description=__doc__)
     sub = ap.add_subparsers(dest="command", required=True)
     for name, (fn, help_, spec) in _COMMANDS.items():
         p = sub.add_parser(name, parents=[image], help=help_, description=help_)
@@ -287,12 +287,15 @@ def _parser():
     return ap
 
 
-def main(argv=None):
-    args = _parser().parse_args(argv)
+def main(argv=None, loader=load, prog="dejennings"):
+    """Run a command. ``loader(path, base, kind)`` gives the :class:`~dejennings.load.Image`
+    of IMAGE and its entries (default :func:`~dejennings.load.load`), raising
+    :class:`~dejennings.load.LoadError`: a container format's front end passes its own."""
+    args = _parser(prog).parse_args(argv)
     try:
-        args.fn(args, *_context(args))
+        args.fn(args, *_context(args, loader))
     except CliError as e:
-        print("dejennings: error: %s" % e, file=sys.stderr)
+        print("%s: error: %s" % (prog, e), file=sys.stderr)
         return 1
     return 0
 

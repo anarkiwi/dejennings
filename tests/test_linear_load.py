@@ -48,31 +48,6 @@ def test_prg_basic_stub_gives_sys_entry(tmp_path):
     assert lst.labels[2061] == "SYS"
 
 
-def _psid(kind=b"PSID", load=0x1000, init=0x1000, play=0x1003, body=b"\x60\x00\x00\x60"):
-    head = bytearray(0x7C)
-    head[:4] = kind
-    struct.pack_into(">HHHHHHH", head, 4, 2, 0x7C, load, init, play, 3, 1)
-    head[0x16:0x1B] = b"Tune\0"
-    return bytes(head) + body
-
-
-def test_psid_header_entries_and_ports():
-    img = dj.load_bytes(_psid(load=0, init=0xA000, play=0xA003, body=b"\x00\xa0\x60\x00\x00\x60"))
-    assert img.kind == "psid" and img.merged() == [(0xA000, 0xA004)]
-    assert img.entries == {0xA000: "init", 0xA003: "play"}
-    assert img.ports[0xA000] == 0x36 and img.header["name"] == "Tune"
-    lst = dj.descend(img)
-    assert {0xA000, 0xA003} <= set(lst.insns)
-    rsid = dj.load_bytes(_psid(b"RSID", init=0x1000, play=0))
-    assert rsid.kind == "rsid" and rsid.entries == {0x1000: "init"} and rsid.ports[0x1000] == 0x37
-
-
-def test_psid_jump_slots_are_entries():
-    body = b"\x4c\x09\x10\x4c\x0a\x10\x4c\x0b\x10\x60\x60\x60"
-    img = dj.load_bytes(_psid(init=0, play=0, body=body))
-    assert img.entries == {0x1000: "init", 0x1003: "slot", 0x1006: "slot"}
-
-
 def test_vice_snapshot(tmp_path):
     ram = bytearray(0x10000)
     ram[0xC000] = 0x60
@@ -102,8 +77,8 @@ def test_dump_raw_and_errors(tmp_path):
         dj.load(tmp_path / "missing.prg")
     with pytest.raises(LoadError):
         dj.load_bytes(b"\x01")
-    with pytest.raises(LoadError):
-        dj.load_bytes(b"PSID")
+    with pytest.raises(LoadError, match="pysidtracker dis"):
+        dj.load_bytes(b"PSID" + bytes(0x7C))
     with pytest.raises(LoadError):
         dj.load_bytes(bytes(0x10001), base=0)
     with pytest.raises(LoadError):

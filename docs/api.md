@@ -14,12 +14,12 @@ import dejennings as dj
 |---|---|---|
 | `PATH@ADDR`, `base=` | raw bytes at `ADDR` | `--entry` only |
 | PRG | two-byte load address | a BASIC stub at `$0801`: its `SYS` target (`vagrant_moses.kernal.sys_addr`), the stub an extent `BASIC` |
-| PSID/RSID | the header (load, init, play, songs, names); load 0 takes the first two data bytes | `init` (load address when 0), `play` when not 0, `JMP abs` slots at the load address (`slot`); ports by the PSID rule (`$37`/`$36`/`$34`/`$35` by address), `$37` for RSID |
 | VICE snapshot (`.vsf`) | the `C64MEM` module's RAM and port, the `MAINCPU` PC | `pc` |
 | 64 KiB dump | all memory at `$0000` | `--entry` only |
 
 `Image.place(lo, data)` adds a segment (overlays; wraps at `$FFFF`); `Image.entry(addr, why,
-port)` adds an entry.
+port)` adds an entry. A container dejennings does not read builds its `Image` and entries as
+plain data: a PSID/RSID is pysidtracker's (`pysidtracker dis`).
 
 ## Disassembling
 
@@ -121,3 +121,7 @@ under the bank at the instruction.
 
 Descent options: `--linear`, `--no-prune`, `--no-resolve`, `--follow-rom`. Long jobs show tqdm
 progress on a terminal.
+
+`dejennings.cli.main(argv, loader=load, prog="dejennings")`: `loader(path, base, kind)` gives
+IMAGE's `Image` and entries, raising `LoadError`. A container format's front end (`pysidtracker
+dis`) passes its own and gets every command.

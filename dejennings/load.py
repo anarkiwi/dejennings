@@ -1,5 +1,7 @@
 """What people have, as a 64 KiB image with its segments and entries: raw bytes at a load
-address, a PRG (with its BASIC ``SYS`` line), a PSID/RSID, a VICE snapshot or a memory dump."""
+address, a PRG (with its BASIC ``SYS`` line), a VICE snapshot or a memory dump. Containers
+of other formats (a PSID/RSID is pysidtracker's) build an :class:`Image` and its entries
+themselves."""
 
 from __future__ import annotations
 
@@ -10,7 +12,7 @@ import numpy as np
 from cloudchaymber.masks import mask
 from vagrant_moses.kernal import sys_addr
 
-from .c64 import DEFAULT_PORT, psid_port
+from .c64 import DEFAULT_PORT
 from .model import Extent
 
 __all__ = ["Image", "LoadError", "load", "load_bytes"]
@@ -101,55 +103,6 @@ def _prg(img, data):
     return img
 
 
-def _sid(img, data):
-    if len(data) < 0x76:
-        raise LoadError("short PSID/RSID header")
-
-    def word(k):
-        return data[k] << 8 | data[k + 1]
-
-    off, base, init, play = word(6), word(8), word(10), word(12)
-    body = data[off:]
-    if base == 0:
-        if len(body) < 2:
-            raise LoadError("PSID data without its load address")
-        base, body = body[0] | body[1] << 8, body[2:]
-    img.kind = data[:4].decode("latin-1").lower()
-    img.header = {
-        "load": base,
-        "init": init,
-        "play": play,
-        "songs": word(14),
-        "start": word(16),
-        "name": data[0x16:0x36].split(b"\0")[0].decode("latin-1"),
-        "author": data[0x36:0x56].split(b"\0")[0].decode("latin-1"),
-        "released": data[0x56:0x76].split(b"\0")[0].decode("latin-1"),
-    }
-    img.place(base, body)
-    rsid = img.kind == "rsid"
-    if base == _BASIC_START and rsid and init == 0:
-        _basic(img)
-    init = init or base
-    img.entry(init, "init", 0x37 if rsid else psid_port(init))
-    if play:
-        img.entry(play, "play", 0x37 if rsid else psid_port(play))
-    _slots(img, base)
-    return img
-
-
-def _slots(img, at, most=16):
-    """Entries of the ``JMP abs`` slots at ``at`` (a player's table beside init and play)."""
-    loaded = img.loaded()
-    for _ in range(most):
-        if img.mem[at] != 0x4C or not loaded[at : at + 3].all():
-            return
-        target = int(img.mem[at + 1]) | int(img.mem[at + 2]) << 8
-        if not loaded[target]:
-            return
-        img.entry(at, "slot", img.ports.get(at, psid_port(at)))
-        at += 3
-
-
 def _vsf(img, data):
     at = len(_VSF) + 2 + 16
     if data[at : at + len(_VSF_VERSION)] == _VSF_VERSION:
@@ -175,23 +128,21 @@ def _vsf(img, data):
 
 
 def load_bytes(data, base=None, kind=None):
-    """An :class:`Image` of ``data``: ``kind`` ``prg``, ``sid``, ``vsf``, ``dump`` or
-    ``raw`` (at ``base``), else sniffed from the bytes."""
+    """An :class:`Image` of ``data``: ``kind`` ``prg``, ``vsf``, ``dump`` or ``raw`` (at
+    ``base``), else sniffed from the bytes."""
     data = bytes(data)
     img = Image()
     if kind is None:
-        if data[:4] in (b"PSID", b"RSID"):
-            kind = "sid"
-        elif data.startswith(_VSF):
+        if data.startswith(_VSF):
             kind = "vsf"
         elif base is not None:
             kind = "raw"
+        elif data[:4] in (b"PSID", b"RSID"):
+            raise LoadError("a PSID/RSID is read by pysidtracker: pysidtracker dis")
         elif len(data) == 0x10000:
             kind = "dump"
         else:
             kind = "prg"
-    if kind == "sid":
-        return _sid(img, data)
     if kind == "vsf":
         return _vsf(img, data)
     if kind == "prg":
@@ -215,5 +166,5 @@ def load(path, base=None, kind=None):
         raise LoadError(str(e)) from e
     if kind is None and base is None:
         suffix = Path(path).suffix.lower()
-        kind = {".sid": "sid", ".prg": "prg", ".vsf": "vsf"}.get(suffix)
+        kind = {".prg": "prg", ".vsf": "vsf"}.get(suffix)
     return load_bytes(data, base, kind)

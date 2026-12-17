@@ -17,7 +17,6 @@ __all__ = [
     "hardware_name",
     "io_mask",
     "kernal_name",
-    "psid_port",
     "region",
     "regions",
     "symbols",
@@ -62,17 +61,6 @@ def region(addr, bits):
 def io_mask():
     """bool [65536]: the I/O window vagrant-moses treats as volatile (never constant data)."""
     return mask(mm.VOLATILE)
-
-
-def psid_port(addr):
-    """The ``$01`` value a PSID player sets before calling ``addr`` (PSID v2 spec)."""
-    if addr < mm.BASIC_BASE:
-        return 0x37
-    if addr < mm.IO_BASE:
-        return 0x36
-    if addr < mm.KERNAL_BASE:
-        return 0x34
-    return 0x35
 
 
 @lru_cache(maxsize=None)
