@@ -1,7 +1,7 @@
-"""What people have, as a 64 KiB image with its segments and entries: raw bytes at a load
-address, a PRG (with its BASIC ``SYS`` line), a VICE snapshot or a memory dump. Containers
-of other formats (a PSID/RSID is pysidtracker's) build an :class:`Image` and its entries
-themselves."""
+"""What people have, as an image of the whole address space with its segments and entries:
+raw bytes at a load address, a PRG (with its BASIC ``SYS`` line), a VICE snapshot or a memory
+dump. Containers of other formats (a PSID/RSID is pysidtracker's) build an :class:`Image` and
+its entries themselves."""
 
 from __future__ import annotations
 
@@ -117,8 +117,12 @@ def _vsf(img, data):
         if name == "C64MEM" and len(body) >= 4 + 0x10000:
             img.place(0, body[4 : 4 + 0x10000])
             img.header["port"] = body[0] | ~body[1] & 7
+            img.header["port_data"], img.header["port_dir"] = body[0], body[1]
         elif name == "MAINCPU" and len(body) >= 10:
             img.header["pc"] = body[8] | body[9] << 8
+            img.header.update(zip(("a", "x", "y", "sp"), body[4:8]))
+            if len(body) >= 11:
+                img.header["p"] = body[10]
         at += size
     if not img.segments:
         raise LoadError("no C64MEM module in the snapshot")

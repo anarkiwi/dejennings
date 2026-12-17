@@ -14,7 +14,7 @@ import dejennings as dj
 |---|---|---|
 | `PATH@ADDR`, `base=` | raw bytes at `ADDR` | `--entry` only |
 | PRG | two-byte load address | a BASIC stub at `$0801`: its `SYS` target (`vagrant_moses.kernal.sys_addr`), the stub an extent `BASIC` |
-| VICE snapshot (`.vsf`) | the `C64MEM` module's RAM and port, the `MAINCPU` PC | `pc` |
+| VICE snapshot (`.vsf`) | the `C64MEM` module's RAM and port (`header` `port`, `port_data`, `port_dir`), the `MAINCPU` PC and registers (`header` `a`, `x`, `y`, `sp`, `p`) | `pc` |
 | 64 KiB dump | all memory at `$0000` | `--entry` only |
 
 `Image.place(lo, data)` adds a segment (overlays; wraps at `$FFFF`); `Image.entry(addr, why,
@@ -122,6 +122,15 @@ under the bank at the instruction.
 Descent options: `--linear`, `--no-prune`, `--no-resolve`, `--follow-rom`. Long jobs show tqdm
 progress on a terminal.
 
-`dejennings.cli.main(argv, loader=load, prog="dejennings")`: `loader(path, base, kind)` gives
-IMAGE's `Image` and entries, raising `LoadError`. A container format's front end (`pysidtracker
-dis`) passes its own and gets every command.
+`dejennings.cli.main(argv, loader=load, prog="dejennings", front=None)`: `loader(path, base,
+kind)` gives IMAGE's `Image` and entries, raising `LoadError`. A container format's front end
+(`pysidtracker dis`) passes its own and gets every command.
+
+`front`, a `dejennings.cli.FrontEnd` subclass, hooks a front end into every command. Each hook may
+raise `LoadError`, which is reported as a usage error:
+
+| Hook | Does |
+|---|---|
+| `title`, `options(group)` | add the front end's options to every command, under `title` in its help |
+| `load(args, loader, path, base, kind)` | IMAGE's `Image` (default `loader(path, base, kind)`); `args` holds every option |
+| `facts(args, img)` | `(oracle, extents)`: an `Oracle` (or `None`) and `Extent`s, after `--overlay` and `--entry` are in `img`. Its extents add to `--extents`; its oracle and `--facts` exclude each other |

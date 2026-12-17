@@ -4,7 +4,7 @@ import pytest
 from conftest import IRQ_PROGRAM as PROGRAM
 
 import dejennings as dj
-from dejennings.cli import main, oracle_from_json
+from dejennings.cli import FrontEnd, main, oracle_from_json
 from dejennings.info import summary, summary_text
 from dejennings.labels import default_labeler, read_symbols
 from dejennings.trace import run_calls
@@ -147,3 +147,48 @@ def test_library_pieces(asm):
     assert default_labeler(0x1234, frozenset({"nmi"})) == "NMI_1234"
     assert default_labeler(0x1234, frozenset({"table"})) == "D1234"
     assert read_symbols("foo = $1234\n\tbar\t= $c000\n") == {0x1234: "foo", 0xC000: "bar"}
+
+
+def test_front_end_options_load_and_facts(prg, capsys, tmp_path):
+    p, sym = prg
+    seen = {}
+    irq = sym["irq"]
+
+    class Front(FrontEnd):
+        title = "front options"
+
+        def options(self, group):
+            group.add_argument("--flavour", default="plain")
+
+        def load(self, args, loader, path, base, kind):
+            seen["flavour"] = args.flavour
+            return loader(path, base, kind)
+
+        def facts(self, args, img):
+            seen["entries"] = dict(img.entries)
+            if args.flavour == "bad":
+                raise dj.LoadError("no facts")
+            oracle = dj.Oracle(accesses={(irq, False): frozenset({0x0400})})
+            return oracle, [dj.Extent(0xC000, 0xC001)]
+
+    front = Front()
+    code, out, _ = run_front(capsys, front, "xref", p, "0400", "--entry", "c001", "--flavour", "x")
+    assert code == 0 and seen == {"flavour": "x", "entries": {0xC001: "entry"}}
+    assert out.split() == ["0400", "%04X" % irq, "rmw", "fact"]
+    _, out, _ = run_front(capsys, front, "dis", p, "c000+1", "--entry", "c001", "--no-bytes")
+    assert "SEI" not in out
+    code, _, err = run_front(capsys, front, "dis", p, "--flavour", "bad")
+    assert code == 1 and err == "front: error: no facts\n"
+    facts = tmp_path / "f.json"
+    facts.write_text("{}")
+    code, _, err = run_front(capsys, front, "dis", p, "--facts", facts)
+    assert code == 1 and "drop --facts" in err
+    with pytest.raises(SystemExit):
+        run_front(capsys, front, "dis", "--help")
+    assert "front options:" in capsys.readouterr().out
+
+
+def run_front(capsys, front, *argv):
+    code = main([str(a) for a in argv], prog="front", front=front)
+    out = capsys.readouterr()
+    return code, out.out, out.err
