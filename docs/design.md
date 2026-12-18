@@ -108,8 +108,8 @@ cloudchaymber 0.13.0 has primitives dejennings does not use yet: `frontier.unrea
 (decoded starts, the stored set declared), `vsa.resolve.replay` (in place of `values.replay`)
 and `flow.graph.successors(op=)` (in place of a private copy of the image per fetched form).
 Proving any side of a code group unreachable costs cloudchaymber's full range analysis of
-that group (`flow.solve`), so asking about fewer sides (`only=`) saves little; a cheap proof is
-not there yet. `tools/bench.py` times cold descents over a seeded HVSC sample and compares two
+that group (`flow.solve`, native since cloudchaymber 0.16.0), so asking about fewer sides
+(`only=`) saves little. `tools/bench.py` times cold descents over a seeded HVSC sample and compares two
 runs' listings.
 
 vagrant-moses 0.37.0 has data dejennings does not use yet: `roms.BASIC_KEYWORDS`,
