@@ -111,7 +111,7 @@ that group (`flow.solve`), so asking about fewer sides (`only=`) saves little; a
 not there yet. `tools/bench.py` times cold descents over a seeded HVSC sample and compares two
 runs' listings.
 
-vagrant-moses 0.36.0 has data dejennings does not use yet: `roms.BASIC_KEYWORDS`,
+vagrant-moses 0.37.0 has data dejennings does not use yet: `roms.BASIC_KEYWORDS`,
 `memmap.RAM_VECTORS` and `memmap.region(addr, port)`. It has no drive memory map as data: the
 1541's RAM mirrors and ROM mirror from `$8000`, and the 1571's open bus, are in its drive core
 only, so dejennings takes a drive's I/O from `regnames.DRIVES` and its ROM from
