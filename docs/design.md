@@ -106,7 +106,10 @@ feature. unitracker-* are out of scope.
 cloudchaymber 0.13.0 has primitives dejennings does not use yet: `frontier.unreachable_static`
 (decoded starts, the stored set declared), `vsa.resolve.replay` (in place of `values.replay`)
 and `flow.graph.successors(op=)` (in place of a private copy of the image per fetched form).
-A flags-only proof, to make proving sides unreachable cheap, is not there yet.
+Proving any side of a code group unreachable costs cloudchaymber's full range analysis of
+that group (`flow.solve`), so asking about fewer sides (`only=`) saves little; a cheap proof is
+not there yet. `tools/bench.py` times cold descents over a seeded HVSC sample and compares two
+runs' listings.
 
 vagrant-moses 0.36.0 has data dejennings does not use yet: `roms.BASIC_KEYWORDS`,
 `memmap.RAM_VECTORS` and `memmap.region(addr, port)`. It has no drive memory map as data: the
