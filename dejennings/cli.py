@@ -8,6 +8,7 @@ import re
 import sys
 
 from .acme import roundtrip, source
+from .patterns import Pattern, find
 from .info import summary, summary_text
 from .labels import read_symbols
 from .linear import linear
@@ -236,24 +237,21 @@ def cmd_xref(args, img, names, oracle, extents):
 def cmd_find(args, img, names, oracle, extents):
     del names, oracle, extents
     if args.text is not None:
-        pattern = re.escape(args.text.encode("latin-1"))
+        spec = args.text.encode("latin-1").hex()
     else:
-        digits = re.sub(r"\s+", "", " ".join(args.pattern))
-        if not digits or len(digits) % 2 or not re.fullmatch(r"(?:[0-9a-fA-F]{2}|\?\?)*", digits):
-            raise CliError("bad pattern: %r" % digits)
-        pattern = b"".join(
-            b"." if digits[i] == "?" else re.escape(bytes([int(digits[i : i + 2], 16)]))
-            for i in range(0, len(digits), 2)
-        )
+        spec = " ".join(args.pattern)
+    try:
+        pat = Pattern(spec)
+    except ValueError as e:
+        raise CliError("bad pattern: %s" % e) from e
     # pylint: disable-next=import-outside-toplevel
     from .decode import insn_text
 
-    rx = re.compile(b"(?=" + pattern + b")", re.DOTALL)
     for lo, hi in img.merged():
-        for m in rx.finditer(img.mem[lo:hi].tobytes()):
-            a = lo + m.start()
-            dis = "  " + insn_text(img.mem, a, upper=True)[1] if args.dis else ""
-            print("%04X%s" % (a, dis))
+        for m in find(img.mem, pat, lo, hi):
+            caps = "".join(" %s=$%0*X" % (n, 2 * w, m.captures[n]) for n, _, w in pat.captures)
+            dis = "  " + insn_text(img.mem, m.addr, upper=True)[1] if args.dis else ""
+            print("%04X%s%s" % (m.addr, caps, dis))
 
 
 def cmd_info(args, img, names, oracle, extents):
@@ -340,7 +338,7 @@ _COMMANDS = {
     ),
     "find": (
         cmd_find,
-        "search for a byte pattern (?? wildcards) or text",
+        "search for a byte pattern (?? wildcards, {name} and {name:w} captures) or text",
         [
             (("pattern",), {"nargs": "*", "metavar": "PATTERN"}),
             (("--text",), {}),

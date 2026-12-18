@@ -65,6 +65,8 @@ def test_find_hex_and_errors(prg, capsys):
     p, _ = prg
     _, out, _ = run(capsys, "find", p, "8d ?? 03", "--dis")
     assert out.splitlines()[0].endswith("STA $0314")
+    _, out2, _ = run(capsys, "find", p, "8d {vec:w}")
+    assert out2.splitlines()[0] == out.splitlines()[0][:4] + " vec=$0314"
     _, out, _ = run(capsys, "find", p, "--text", "zz")
     assert out == ""
     _, out, _ = run(capsys, "hex", p, "c000+4")

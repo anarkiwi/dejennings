@@ -31,6 +31,7 @@ primitives: `flow.graph.LEN`/`STOPS`/`successors`/`return_edges`/`instruction_by
 | `build` | primary decodes, byte classes, labels, rows |
 | `labels` | the naming hook, symbol-file readers |
 | `render`, `acme` | text; ACME source and `roundtrip` |
+| `patterns` | `find`: masked byte patterns with byte and word captures |
 | `xref`, `info`, `trace`, `cli` | cross references, the summary, traced calls, the CLI |
 
 ## Consumer extensions and what replaces them
@@ -54,9 +55,9 @@ feature. unitracker-* are out of scope.
 | pysidtracker | `variants._decode`/`_disassembler` normalised instructions | `decode(m, pc).shape()`, `insn_text` |
 | pysidtracker | `relocate.walk_code` (descent in `[lo, hi)`, forced `CLC;BCC`-style branches end paths) | `descend(..., inside=[(lo, hi)])`: forced sides proven unreachable by cloudchaymber, on by default |
 | pysidtracker | `relocate_operands` relocation operands | `Listing.primary()` `Insn.size == 3` and `Insn.operand`; `Klass.OPERAND` |
-| pysidtracker | `codescan` masked byte patterns | `dejennings find` (`??` wildcards); player signatures stay in pysidtracker |
+| pysidtracker | `codescan` masked byte patterns | `find`/`Pattern`/`Match` (`??`, `{name}`, `{name:w}`); `SitePattern` and player signatures stay in pysidtracker |
 | pysidtracker | `bytegrammar` byte-stream grammars | stays (data grammars); `Listing.klass` delimits code from data for it |
-| pysidtracker | `paths.StaticCode` (static CFG, normalised forms, written operands as data) | `Listing.edges()`, `Insn.shape()`, `Klass.SMC_OPERAND` |
+| pysidtracker | `paths.StaticCode` (static CFG, normalised forms, written operands as data) | `descend(inside=, prune=False, resolve=False)`, `Listing.edges(calls=True, returns=True)`, `Listing.exits(entry)`, `Insn.shape()`, `Klass.SMC_OPERAND` |
 | pysidtracker | `pathfuzz` `OP_LEN`, data masks | cloudchaymber `flow.graph.LEN`; `Listing.klass & Klass.DATA` |
 | pysidtracker | `mos6502.OP_LEN`, `disasm_len` | cloudchaymber `flow.graph.LEN` |
 | gravity-inversion | `tools/disasm.py` (coverage run, `Listing`, `instruction_bytes`, one-way branches) | `descend(img, oracle=Oracle(certified facts))`, `Listing.code_bytes()`, `Listing.unreachable` |
