@@ -2,6 +2,7 @@ import struct
 
 import numpy as np
 import pytest
+from vagrant_moses import vsf
 
 import dejennings as dj
 from dejennings.linear import sweep
@@ -48,30 +49,43 @@ def test_prg_basic_stub_gives_sys_entry(tmp_path):
     assert lst.labels[2061] == "SYS"
 
 
-def test_vice_snapshot(tmp_path):
+def _module(name, version, body):
+    return name.ljust(16, b"\0") + bytes(version) + struct.pack("<I", 22 + len(body)) + body
+
+
+def _snapshot(cpu_version, cpu_body, pc=0xC000):
     ram = bytearray(0x10000)
-    ram[0xC000] = 0x60
-    mem = b"C64MEM".ljust(16, b"\0") + bytes([0, 0]) + struct.pack("<I", 22 + 4 + 0x10000)
-    mem += bytes([0x37, 0x2F, 0, 0]) + bytes(ram)
-    cpu = b"MAINCPU".ljust(16, b"\0") + bytes([1, 1]) + struct.pack("<I", 22 + 11)
-    cpu += struct.pack("<IBBBBHB", 0, 1, 2, 3, 0xF6, 0xC000, 0x24)
+    ram[pc] = 0x60
     head = b"VICE Snapshot File\x1a" + bytes([2, 0]) + b"C64SC".ljust(16, b"\0")
     head += b"VICE Version\x1a" + bytes(8)
+    mem = _module(b"C64MEM", (0, 0), bytes([0x37, 0x2F, 0, 0]) + bytes(ram))
+    return head + _module(b"MAINCPU", cpu_version, cpu_body) + mem
+
+
+_REGS = {"a": 1, "x": 2, "y": 3, "sp": 0xF6, "p": 0x24, "port_data": 0x37, "port_dir": 0x2F}
+
+
+@pytest.mark.parametrize(
+    "version, body",
+    [
+        ((1, 1), struct.pack("<IBBBBHB", 7, 1, 2, 3, 0xF6, 0xC000, 0x24)),
+        ((1, 4), struct.pack("<QBBBBHB", 0x0102030405, 1, 2, 3, 0xF6, 0xC000, 0x24) + bytes(9)),
+    ],
+)
+def test_vice_snapshot(tmp_path, version, body):
     p = tmp_path / "s.vsf"
-    p.write_bytes(head + cpu + mem)
+    p.write_bytes(_snapshot(version, body))
+    found = vsf.modules(p.read_bytes())
+    assert (found["MAINCPU"].major, found["MAINCPU"].minor) == version
     img = dj.load(p)
     assert img.kind == "vsf" and img.entries == {0xC000: "pc"} and img.ports[0xC000] == 0x37
     assert img.merged() == [(0, 0x10000)]
-    regs = {k: img.header[k] for k in ("a", "x", "y", "sp", "p", "port_data", "port_dir")}
-    assert regs == {
-        "a": 1,
-        "x": 2,
-        "y": 3,
-        "sp": 0xF6,
-        "p": 0x24,
-        "port_data": 0x37,
-        "port_dir": 0x2F,
-    }
+    assert {k: img.header[k] for k in _REGS} == _REGS
+
+
+def test_vice_snapshot_truncated_cpu():
+    with pytest.raises(LoadError, match="MAINCPU module 1.4"):
+        dj.load_bytes(_snapshot((1, 4), bytes(10)))
 
 
 def test_dump_raw_and_errors(tmp_path):

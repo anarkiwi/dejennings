@@ -20,6 +20,7 @@ __all__ = ["Image", "LoadError", "load", "load_bytes"]
 _VSF = b"VICE Snapshot File\x1a"
 _VSF_VERSION = b"VICE Version\x1a"
 _BASIC_START = 0x0801
+_CLOCK64 = (1, 4)
 
 
 class LoadError(ValueError):
@@ -103,6 +104,18 @@ def _prg(img, data):
     return img
 
 
+def _maincpu(img, body, version):
+    """The registers of a ``MAINCPU`` module: its clock is 8 bytes from version 1.4 (VICE
+    3.10's C64), 4 bytes before."""
+    at = 8 if version >= _CLOCK64 else 4
+    if len(body) < at + 6:
+        raise LoadError("MAINCPU module %d.%d is truncated" % version)
+    img.header.update(zip(("a", "x", "y", "sp"), body[at : at + 4]))
+    img.header["pc"] = body[at + 4] | body[at + 5] << 8
+    if len(body) > at + 6:
+        img.header["p"] = body[at + 6]
+
+
 def _vsf(img, data):
     at = len(_VSF) + 2 + 16
     if data[at : at + len(_VSF_VERSION)] == _VSF_VERSION:
@@ -118,11 +131,8 @@ def _vsf(img, data):
             img.place(0, body[4 : 4 + 0x10000])
             img.header["port"] = body[0] | ~body[1] & 7
             img.header["port_data"], img.header["port_dir"] = body[0], body[1]
-        elif name == "MAINCPU" and len(body) >= 10:
-            img.header["pc"] = body[8] | body[9] << 8
-            img.header.update(zip(("a", "x", "y", "sp"), body[4:8]))
-            if len(body) >= 11:
-                img.header["p"] = body[10]
+        elif name == "MAINCPU":
+            _maincpu(img, body, (data[at + 16], data[at + 17]))
         at += size
     if not img.segments:
         raise LoadError("no C64MEM module in the snapshot")
