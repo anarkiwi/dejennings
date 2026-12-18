@@ -25,6 +25,8 @@ primitives: `flow.graph.LEN`/`STOPS`/`successors`/`return_edges`/`instruction_by
 | `linear` | `linear`, `sweep` |
 | `descend` | the descent driver: walk, resolution, banking, vector installs, unreachable sides |
 | `copies` | the run view of copied blocks (`Copy`): placement and rendered spans |
+| `space` | address spaces (C64, 1541, 1571, 1581) from vagrant-moses: regions, I/O, names, ROM names, verified ROMs |
+| `sections` | `Stage`, `listings` keyed by stage, space and ROM code, `sections` text |
 | `values` | value sets stored to the port and vectors, by `vsa.step` over straight-line code |
 | `build` | primary decodes, byte classes, labels, rows |
 | `labels` | the naming hook, symbol-file readers |
@@ -106,6 +108,8 @@ cloudchaymber 0.13.0 has primitives dejennings does not use yet: `frontier.unrea
 and `flow.graph.successors(op=)` (in place of a private copy of the image per fetched form).
 A flags-only proof, to make proving sides unreachable cheap, is not there yet.
 
-vagrant-moses 0.33.0 has data dejennings does not use yet: all 39 KERNAL jump-table names,
-`roms.KERNAL_ROUTINES`, `BASIC_ROUTINES` and `BASIC_KEYWORDS`, `memmap.RAM_VECTORS`,
-`memmap.region(addr, port)`, and offline ROMs (`$C64_ROMS`, VICE's data directories).
+vagrant-moses 0.36.0 has data dejennings does not use yet: `roms.BASIC_KEYWORDS`,
+`memmap.RAM_VECTORS` and `memmap.region(addr, port)`. It has no drive memory map as data: the
+1541's RAM mirrors and ROM mirror from `$8000`, and the 1571's open bus, are in its drive core
+only, so dejennings takes a drive's I/O from `regnames.DRIVES` and its ROM from
+`roms.DRIVE_ROMS` and treats the rest as RAM. It names no DOS ROM entries.

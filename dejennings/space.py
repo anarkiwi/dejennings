@@ -20,11 +20,6 @@ __all__ = ["SPACES", "Space", "space", "verified_roms"]
 SPACES = ("c64",) + tuple(sorted(regnames.DRIVES))
 
 
-def _reg_name(reg, addr):
-    name = reg.name if reg.index is None else "%s%d" % (reg.name, reg.index)
-    return name if reg.canonical == addr else "%s+$%02X" % (name, addr - reg.canonical)
-
-
 @dataclass(frozen=True)
 class Space:
     """One address space: ``name``, whether a CPU port banks it (``banked``), its ``io``
@@ -53,8 +48,7 @@ class Space:
         none)."""
         if self.banked:
             return c64.hardware_name(addr, bits)
-        reg = regnames.lookup(addr & 0xFFFF, drive=self.name)
-        return None if reg is None else _reg_name(reg, addr & 0xFFFF)
+        return c64.register_name(regnames.lookup(addr & 0xFFFF, drive=self.name), addr & 0xFFFF)
 
     def rom_name(self, addr):
         """The name of the ROM entry at ``addr``: a KERNAL jump-table entry, then a KERNAL or

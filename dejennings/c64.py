@@ -18,6 +18,7 @@ __all__ = [
     "io_mask",
     "kernal_name",
     "region",
+    "register_name",
     "regions",
     "symbols",
 ]
@@ -83,6 +84,15 @@ def kernal_name(addr):
     return _kernal().get(addr)
 
 
+def register_name(reg, addr):
+    """``NAME`` (``NAMEk`` for item ``k`` of a group) of the vagrant-moses register ``reg``
+    at ``addr``, ``NAME+$k`` for a mirror; ``None`` for no register."""
+    if reg is None:
+        return None
+    name = reg.name if reg.index is None else "%s%d" % (reg.name, reg.index)
+    return name if reg.canonical == addr else "%s+$%02X" % (name, addr - reg.canonical)
+
+
 def hardware_name(addr, bits):
     """The name ``addr`` has under port ``bits``: a chip register (``NAME`` or ``NAME+$k``
     for a mirror), the CPU port or a vector; ``None`` for anything else."""
@@ -90,11 +100,7 @@ def hardware_name(addr, bits):
         return _PORT_NAMES[addr]
     kind = mm.REGIONS[regions(bits)[addr >> 12]] if bits is not None else "io"
     if kind == "io" and mm.IO_BASE <= addr <= mm.IO_LAST:
-        reg = regnames.lookup(addr)
-        if reg is None:
-            return None
-        name = reg.name if reg.index is None else "%s%d" % (reg.name, reg.index)
-        return name if reg.canonical == addr else "%s+$%02X" % (name, addr - reg.canonical)
+        return register_name(regnames.lookup(addr), addr)
     if addr in VECTORS:
         return VECTORS[addr][0]
     if kind == "kernal" or bits is None:

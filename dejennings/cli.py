@@ -155,14 +155,11 @@ def _context(args, loader, front):
     try:
         given, more = front.facts(args, img)
         args.copies = [_copy(c) for c in args.copy] + list(front.copies(args, img))
+        args.stages, args.spaces = list(front.stages(args, img)), dict(front.spaces(args, img))
     except LoadError as e:
         raise CliError(str(e)) from e
     if given is not None and oracle is not None:
         raise CliError("the run gives the facts: drop --facts")
-    try:
-        args.stages, args.spaces = list(front.stages(args, img)), dict(front.spaces(args, img))
-    except LoadError as e:
-        raise CliError(str(e)) from e
     return img, names, given if oracle is None else oracle, extents + list(more)
 
 

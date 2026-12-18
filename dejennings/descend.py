@@ -45,6 +45,7 @@ class _State:  # pylint: disable=too-many-instance-attributes
     bank: dict = field(default_factory=dict)
     external: dict = field(default_factory=dict)
     unknown: set = field(default_factory=set)
+    rom: frozenset = frozenset()
 
 
 def _forms(st, pc):
@@ -99,6 +100,9 @@ def _walk(st, roots, progress=None):
                 todo.extend((t, old | mask) for _, t in st.insns[pc].succ)
             continue
         mask = st.known.get(pc, mask) or mask
+        if pc in st.rom:
+            st.external.setdefault(pc, "rom")
+            continue
         if pc not in st.executed:
             cells = (pc + np.arange(int(LEN[st.m[pc]]))) & 0xFFFF
             where = _where(st.sp, pc, mask)
@@ -536,6 +540,7 @@ def descend(
             sp,
             set(pruned),
             known,
+            rom=frozenset(in_rom),
         )
         seeds = [(a, 1 << (port_of.get(a, c64.DEFAULT_PORT) & 7)) for a in sorted(roots)]
         seeds += [(a, _ALL_BITS) for a in sorted(executed)]
