@@ -67,7 +67,9 @@ def test_spaces_name_drive_registers_and_job_queue():
     ]
     assert (s.region(0xC000, 0), s.region(0x1C0F, 0), s.region(0x0400, 0)) == ("rom", "io", "ram")
     assert s.rom == ((0xC000, 0x10000),) and not s.banked and s.rom_name(0xC000) is None
-    assert space("1571").volatile == ((0x1800, 0x4010),) and not space("1581").rom
+    assert space("1571").volatile == ((0x1800, 0x4010),) and space("1581").rom == (
+        (0x8000, 0x10000),
+    )
     c64 = space("c64")
     assert (c64.rom_name(0xFFD2), c64.rom_name(0xEA31), c64.rom_name(0x1234)) == (
         "CHROUT",
@@ -84,6 +86,8 @@ def test_verified_roms_place_each_space(monkeypatch):
     assert space_mod.verified_roms("c64") == {0xE000: b"k", 0xA000: b"b"}
     assert space_mod.verified_roms("1541") == {0xC000: b"1541"}
     assert space_mod.verified_roms("1571") == {0x8000: b"1571"}
+    assert space_mod.verified_roms("1581") == {0x8000: b"1581"}
+    monkeypatch.setattr(space_mod, "DRIVE_ROMS", {})
     with pytest.raises(ValueError, match="no ROM"):
         space_mod.verified_roms("1581")
 

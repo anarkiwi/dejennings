@@ -16,15 +16,16 @@ IDENT = re.compile(r"(?![AaXxYy]\Z)[A-Za-z_][\w]*\Z")
 #: ``name(address, why) -> str | None``, ``why`` the reasons (docs/api.md, *Labels*).
 Labeler = Callable[[int, frozenset], "str | None"]
 
-_ENTRY_WHYS = ("init", "play", "sys", "pc", "stage", "irq", "nmi", "brk", "reset")
+_ENTRY_WHYS = ("init", "play", "sys", "slot", "pc", "stage", "irq", "nmi", "brk", "reset")
+_NUMBERED = ("slot", "irq", "nmi", "brk")
 
 
 def default_labeler(addr, why):
-    """``INIT``/``PLAY``/``SYS``/``IRQ_XXXX``... for entries, ``smc_XXXX`` for patched
-    operands, ``DXXXX`` for data and ``LXXXX`` for code."""
+    """``INIT``/``PLAY``/``SYS``/``SLOT_XXXX``/``IRQ_XXXX``... for entries, ``smc_XXXX`` for
+    patched operands, ``DXXXX`` for data and ``LXXXX`` for code."""
     for w in _ENTRY_WHYS:
         if w in why:
-            return "%s_%04X" % (w.upper(), addr) if w in ("irq", "nmi", "brk") else w.upper()
+            return "%s_%04X" % (w.upper(), addr) if w in _NUMBERED else w.upper()
     if "smc" in why:
         return "smc_%04X" % addr
     if "data" in why or "table" in why:

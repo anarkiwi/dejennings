@@ -146,6 +146,8 @@ def test_library_pieces(asm):
     assert any(x.fact and x.io == "VIC_RASTER" for x in xrefs(lst, o))
     assert default_labeler(0x1234, frozenset({"nmi"})) == "NMI_1234"
     assert default_labeler(0x1234, frozenset({"table"})) == "D1234"
+    assert default_labeler(0x1006, frozenset({"slot"})) == "SLOT_1006"
+    assert default_labeler(0x1000, frozenset({"slot", "init"})) == "INIT"
     assert read_symbols("foo = $1234\n\tbar\t= $c000\n") == {0x1234: "foo", 0xC000: "bar"}
 
 

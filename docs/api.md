@@ -129,7 +129,7 @@ LOADED`, `UNKNOWN` = 0.
 `names` `{address: name}` (symbols) win; then `labeler(address, why)`, `why` a frozenset of
 `entry`, `init`, `play`, `sys`, `slot`, `irq`, `nmi`, `brk`, `pc`, `call`, `jump`, `branch`,
 `resolved`, `table`, `smc`, `data`, `symbol`; `None` falls back to `default_labeler`
-(`INIT`/`PLAY`/`SYS`/`IRQ_XXXX`, `smc_XXXX`, `DXXXX`, `LXXXX`). `dejennings.labels.read_symbols`
+(`INIT`/`PLAY`/`SYS`/`SLOT_XXXX`/`IRQ_XXXX`, `smc_XXXX`, `DXXXX`, `LXXXX`). `dejennings.labels.read_symbols`
 reads ACME symbol lists, ld65 `-Ln` and `name = $value` files. Hardware registers (with
 mirrors as `NAME+$k`), the CPU port, vectors and KERNAL entries are named from vagrant-moses
 under the bank at the instruction.
