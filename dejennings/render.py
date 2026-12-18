@@ -110,6 +110,8 @@ def text(lst, *, bytes_column=True, comments_column=True):
             notes = [asc] if asc and comments_column else []
             if row.kind == "extent" and comments_column and row.pc == lst.extents[row.extent].start:
                 notes.insert(0, lst.extents[row.extent].name or lst.extents[row.extent].kind)
+        if row.pc in lst.origins and comments_column:
+            notes.insert(0, "loaded at $%04X" % lst.origins[row.pc])
         line = "%04X  %-8s  %-7s%s" % (row.pc, hexb, label + ":" if label else "", body)
         if not bytes_column:
             line = line[:6] + line[16:]

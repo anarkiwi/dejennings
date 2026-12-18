@@ -15,6 +15,7 @@ from tqdm import tqdm
 
 from . import c64
 from .build import build
+from .copies import run_view
 from .decode import as_image, decode
 from .load import Image
 from .model import Klass, Oracle, flow_edges
@@ -491,6 +492,7 @@ def descend(
     progress=False,
     space=None,
     roms=None,
+    copies=(),
     split_rom=True,
 ):
     """The recursive-descent :class:`~dejennings.model.Listing` of ``mem`` (a memory image or
@@ -499,6 +501,7 @@ def descend(
     img = mem if isinstance(mem, Image) else None
     m = (img.mem if img is not None else as_image(mem)).copy()
     sp = space_of(space or (img.space if img is not None else "c64"))
+    view = run_view(m, img.merged() if img is not None and img.segments else None, copies)
     oracle = oracle if oracle is not None else Oracle()
     extents = tuple(extents) + (tuple(img.extents) if img is not None else ())
     roots = {}
@@ -514,7 +517,7 @@ def descend(
             roots.setdefault(p, "table")
     port_of = dict(img.ports) if img is not None else {}
     port_of.update(ports or {})
-    loaded = img.loaded() if img is not None else np.ones(0x10000, bool)
+    loaded = (img.loaded() if img is not None else np.ones(0x10000, bool)) | view.runs
     image = loaded & ~sp.io
     executed = frozenset(a & 0xFFFF for a in oracle.executed)
     written = oracle.written()
@@ -578,7 +581,7 @@ def descend(
     return build(
         m,
         st.insns,
-        spans=_spans(img, st.insns, extents),
+        spans=view.spans(_spans(img, st.insns, extents)),
         loaded=loaded,
         executed=executed,
         oracle=oracle,
@@ -599,4 +602,6 @@ def descend(
         marks=_marks(st, bank_arr, vectors, loaded),
         space=sp.name,
         rom=in_rom,
+        origins=view.origins,
+        unplaced=view.unplaced,
     )

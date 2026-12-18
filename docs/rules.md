@@ -59,6 +59,18 @@ earlier primary holds. Every other start is kept in `insns` and `overlaps`; its 
 equate `name = primary + k` in source and a comment on the primary's row in text. A start whose
 first byte no primary holds renders as data with its label.
 
+## Copies
+
+- A `Copy(src, dst, n)` is a block the run copied unchanged from its load address `src` to its
+  run address `dst`. Descent sees the run view: the load bytes `[src, src+n)` at `[dst, dst+n)`.
+- The block is listed once, at its run address: `[dst, dst+n)` is a span of its own and
+  `[src, src+n)` is not rendered. `dst` is an entry only if something else makes it one.
+- A copy whose source is not loaded, or whose run range meets another rendered span or another
+  copy's run range, is not placed: it is listed in `unplaced` and its source stays listed at
+  `src`.
+- Text marks the first row of a copied span `loaded at $SRC`; source assembles it at `src` in a
+  `!pseudopc $DST` block, and `roundtrip` compares the bytes at `src` with the run view at `dst`.
+
 ## Rows
 
 - An instruction row for each primary start that ends inside its span; one that its span cuts

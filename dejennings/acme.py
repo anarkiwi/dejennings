@@ -51,13 +51,17 @@ def _value(namer_used, name):
 
 
 def source(lst, *, cpu="6510", notes=True):
-    """ACME source reproducing the bytes of every span of ``lst``."""
+    """ACME source reproducing the bytes of every span of ``lst``; a copied span is a
+    ``!pseudopc`` block at its run address, assembled at its load address."""
     namer = Namer(lst)
     body, placed, owner = [], set(), {}
-    starts = {lo for lo, _ in lst.spans}
+    starts, block = {lo for lo, _ in lst.spans}, False
     for row in lst.rows:
         if row.pc in starts:
-            body += ["", "* = $%04X" % row.pc]
+            body += ["}"] if block else []
+            block = row.pc in lst.origins
+            org = lst.origins.get(row.pc, row.pc)
+            body += ["", "* = $%04X" % org] + (["!pseudopc $%04X {" % row.pc] if block else [])
         if row.kind == "insn":
             for k in range(1, row.n):
                 owner[row.pc + k] = row.pc
@@ -78,6 +82,7 @@ def source(lst, *, cpu="6510", notes=True):
         if row.kind == "cut" and notes:
             asc = _plain(lst.insns[row.pc])
         body.append(_INDENT + _bytes(lst.mem, row.pc, row.n) + ("  ; " + asc if asc else ""))
+    body += ["}"] if block else []
     defs = {}
     for a, name in lst.labels.items():
         if name not in placed:
@@ -106,14 +111,18 @@ def assemble(text, cpu="6510"):
 
 def roundtrip(lst, text=None):
     """Assemble ``text`` (default :func:`source` of ``lst``) and raise
-    :class:`RoundTripError` at the first byte of a span that differs; returns the text."""
+    :class:`RoundTripError` at the first byte of a span that differs, a copied span's bytes
+    compared at its load address; returns the text."""
     text = source(lst) if text is None else text
     got = assemble(text)
     for lo, hi in lst.spans:
-        diff = np.flatnonzero(got[lo:hi] != lst.mem[lo:hi])
+        org = lst.origins.get(lo, lo)
+        diff = np.flatnonzero(got[org : org + hi - lo] != lst.mem[lo:hi])
         if diff.size:
-            a = lo + int(diff[0])
+            k = int(diff[0])
+            at = "" if org == lo else " (loaded at $%04X)" % (org + k)
             raise RoundTripError(
-                "$%04X assembles to $%02X, the image holds $%02X" % (a, got[a], lst.mem[a])
+                "$%04X%s assembles to $%02X, the image holds $%02X"
+                % (lo + k, at, got[org + k], lst.mem[lo + k])
             )
     return text

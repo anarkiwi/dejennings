@@ -30,10 +30,11 @@ extents stay data.
 
 `dj.descend(mem, entries=(), *, oracle=None, extents=(), inside=None, resolve=True,
 resolvers=(), prune=True, ports=None, follow_rom=False, names=None, labeler=None,
-progress=False)`: recursive descent (docs/rules.md). `mem` is an `Image` or 64 KiB; `entries` a
-list or `{address: why}` added to the image's; `inside` `[lo, hi)` bounds static decoding
-(default: the loaded segments); `ports` `{entry: $01}`; `resolvers` are callables
-`(mem, insns, unresolved) -> {transfer: targets}` asked after the oracle and cloudchaymber.
+progress=False, copies=())`: recursive descent (docs/rules.md). `mem` is an `Image` or 64 KiB;
+`entries` a list or `{address: why}` added to the image's; `inside` `[lo, hi)` bounds static
+decoding (default: the loaded segments); `ports` `{entry: $01}`; `resolvers` are callables
+`(mem, insns, unresolved) -> {transfer: targets}` asked after the oracle and cloudchaymber;
+`copies` are `Copy`s the run made (docs/rules.md, *Copies*).
 
 Both return a `Listing`, whatever was given: adding oracle facts, extents or symbols improves the
 same call.
@@ -54,6 +55,11 @@ reads it from JSON: `{"executed": [...], "edges": [[pc, next]], "fetches": {"add
 `vector`, `split` (low bytes at `start`, high bytes at `high`). Extent bytes are never decoded
 statically. The CLI reads a JSON list of these fields.
 
+### Copy
+
+`dj.Copy(src, dst, n)`: the run copied the load-image bytes `[src, src+n)` unchanged to
+`[dst, dst+n)`; both ranges lie in 64 KiB and `n` is at least 1 (`ValueError` otherwise).
+
 ## Listing
 
 | Field | Meaning |
@@ -72,6 +78,8 @@ statically. The CLI reads a JSON list of these fields.
 | `bank`, `bank_unknown` | int16 [65536] port low bits per start (-1 unknown, -2 not code); starts reached with several banks |
 | `vectors` | `{vector: targets}` interrupt vectors the code installs |
 | `names` | symbol names used in operands |
+| `origins` | `{dst: src}`: the spans that are placed copies, listed at their run address `dst` and loaded at `src` |
+| `unplaced` | the `Copy`s not placed |
 
 Methods: `starts()` (bool mask), `primary()`, `code_bytes()` (cloudchaymber
 `instruction_bytes`, sized by fetched forms), `edges()`, `line_of(pc)`, `lines()` (`[[row,
@@ -99,7 +107,8 @@ under the bank at the instruction.
   upper-case hex.
 - `dj.insn_text(mem, pc, labels=None, upper=False)`: py65's `instruction_at` text.
 - `dj.source(lst, cpu="6510", notes=True)` and `dj.roundtrip(lst, text=None)`: ACME source, and
-  its assembly by `jennings.acme.Acme` compared with every span (`RoundTripError`).
+  its assembly by `jennings.acme.Acme` compared with every span (`RoundTripError`); a copied span
+  is `* = $SRC` and a `!pseudopc $DST { }` block, compared at `SRC`.
 - `dejennings.xref.xrefs(lst, oracle=None)`: `Xref(pc, kind, addr, io, fact)`.
 - `dejennings.info.summary(lst, img, oracle)` and `summary_text`.
 - `dejennings.trace.run_calls(mem, calls, plays, budget, names, quiet)`: calls on jennings'
@@ -108,7 +117,10 @@ under the bank at the instruction.
 ## CLI
 
 `dejennings dis|xref|find|info|hex|trace IMAGE [--base ADDR] [--kind K] [--overlay PATH@ADDR]
-[--labels FILE] [-D NAME=ADDR] [--entry ADDR] [--facts JSON] [--extents JSON]`
+[--labels FILE] [-D NAME=ADDR] [--entry ADDR] [--facts JSON] [--extents JSON]
+[--copy SRC:DST+N]`
+
+`--copy` (repeatable, `SRC`, `DST` and `N` hex) gives descent a `Copy`.
 
 | Command | Does | jennings command it replaces |
 |---|---|---|
@@ -134,3 +146,4 @@ raise `LoadError`, which is reported as a usage error:
 | `title`, `options(group)` | add the front end's options to every command, under `title` in its help |
 | `load(args, loader, path, base, kind)` | IMAGE's `Image` (default `loader(path, base, kind)`); `args` holds every option |
 | `facts(args, img)` | `(oracle, extents)`: an `Oracle` (or `None`) and `Extent`s, after `--overlay` and `--entry` are in `img`. Its extents add to `--extents`; its oracle and `--facts` exclude each other |
+| `copies(args, img)` | a list of `Copy` the run made of `img` (default `[]`), added to `--copy`'s |

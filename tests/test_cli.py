@@ -2,6 +2,7 @@ import json
 
 import pytest
 from conftest import IRQ_PROGRAM as PROGRAM
+from conftest import prg_bytes
 
 import dejennings as dj
 from dejennings.cli import FrontEnd, main, oracle_from_json
@@ -14,9 +15,8 @@ from dejennings.xref import io_touched, xrefs
 @pytest.fixture(name="prg")
 def fixture_prg(asm, tmp_path):
     img, sym = asm(PROGRAM)
-    lo, hi = img.merged()[0]
     p = tmp_path / "p.prg"
-    p.write_bytes(bytes([lo & 0xFF, lo >> 8]) + img.mem[lo:hi].tobytes())
+    p.write_bytes(prg_bytes(img))
     return p, sym
 
 
