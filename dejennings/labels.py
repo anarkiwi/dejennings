@@ -16,7 +16,7 @@ IDENT = re.compile(r"(?![AaXxYy]\Z)[A-Za-z_][\w]*\Z")
 #: ``name(address, why) -> str | None``, ``why`` the reasons (docs/api.md, *Labels*).
 Labeler = Callable[[int, frozenset], "str | None"]
 
-_ENTRY_WHYS = ("init", "play", "sys", "pc", "irq", "nmi", "brk", "reset")
+_ENTRY_WHYS = ("init", "play", "sys", "pc", "stage", "irq", "nmi", "brk", "reset")
 
 
 def default_labeler(addr, why):

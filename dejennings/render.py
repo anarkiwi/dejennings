@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from cloudchaymber.isa import s8
 
-from . import c64
+from .space import space
 from .decode import operand_text
 from .model import Klass
 
@@ -29,7 +29,7 @@ class Namer:
             if got is None and self.hardware and insn.mode in _NAMED_MODES:
                 bank = self.lst.bank
                 b = None if bank is None or bank[insn.pc] < 0 else int(bank[insn.pc])
-                got = c64.hardware_name(a, b)
+                got = space(self.lst.space).hardware_name(a, b)
             if got is not None:
                 self.used[got] = a
             return got
@@ -53,7 +53,7 @@ def comments(lst, insn):
     out = []
     if insn.pc in lst.external:
         t, why = lst.external[insn.pc]
-        name = c64.kernal_name(t) if why == "rom" else None
+        name = space(lst.space).rom_name(t) if why == "rom" else None
         out.append("%s $%04X%s" % (why, t, " " + name if name else ""))
     if insn.pc in lst.resolved:
         out.append("-> " + ",".join("$%04X" % t for t in lst.resolved[insn.pc]))

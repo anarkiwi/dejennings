@@ -31,7 +31,8 @@ class LoadError(ValueError):
 class Image:
     """``mem`` uint8 [65536] with the ``segments`` ``[lo, hi)`` loaded, ``entries``
     ``{address: why}``, ``ports`` ``{entry: $01 value}``, the ``kind`` of file read,
-    ``extents`` it declares (a BASIC stub) and its ``header`` fields."""
+    ``extents`` it declares (a BASIC stub), its ``header`` fields and the address ``space``
+    it is in (``c64``, or a drive model: :data:`dejennings.space.SPACES`)."""
 
     mem: np.ndarray = field(default_factory=lambda: np.zeros(0x10000, np.uint8))
     segments: list = field(default_factory=list)
@@ -40,6 +41,7 @@ class Image:
     kind: str = "raw"
     extents: list = field(default_factory=list)
     header: dict = field(default_factory=dict)
+    space: str = "c64"
 
     def place(self, lo, data):
         """Copy ``data`` to ``lo``, wrapping at ``$FFFF``, and record its segments."""

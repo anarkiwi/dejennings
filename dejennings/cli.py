@@ -8,13 +8,14 @@ import re
 import sys
 
 from .acme import roundtrip, source
-from .descend import descend
 from .info import summary, summary_text
 from .labels import read_symbols
 from .linear import linear
 from .load import LoadError, load
 from .model import Extent, Oracle
 from .render import text
+from .sections import listings, sections
+from .space import SPACES, verified_roms
 from .xref import xrefs
 
 __all__ = ["FrontEnd", "main", "oracle_from_json"]
@@ -49,6 +50,17 @@ class FrontEnd:
         :class:`~dejennings.model.Extent`, added to those of ``--facts`` and ``--extents``."""
         del args, img
         return None, []
+
+    def stages(self, args, img):
+        """The run's stages (:class:`~dejennings.sections.Stage`, or what
+        :meth:`~dejennings.sections.Stage.of` reads): one listing each instead of one."""
+        del args, img
+        return []
+
+    def spaces(self, args, img):
+        """``{key: (Image, Oracle or None)}`` of other address spaces to list (a drive's)."""
+        del args, img
+        return {}
 
 
 def _addr(spec, names=None):
@@ -102,6 +114,7 @@ def _context(args, loader, front):
     try:
         base = None if args.base is None else _addr(args.base)
         img = front.load(args, loader, args.image, base, args.kind)
+        img.space = args.space or img.space
         for spec in args.overlay:
             path, _, at = spec.rpartition("@")
             with open(path, "rb") as f:
@@ -126,15 +139,33 @@ def _context(args, loader, front):
         raise CliError(str(e)) from e
     if given is not None and oracle is not None:
         raise CliError("the run gives the facts: drop --facts")
+    try:
+        args.stages, args.spaces = list(front.stages(args, img)), dict(front.spaces(args, img))
+    except LoadError as e:
+        raise CliError(str(e)) from e
     return img, names, given if oracle is None else oracle, extents + list(more)
 
 
-def _listing(args, img, names, oracle, extents):
+def _roms(args, spaces):
+    if not getattr(args, "roms", False):
+        return {}
+    try:
+        return {s: verified_roms(s) for s in sorted(spaces)}
+    except (OSError, ValueError, RuntimeError) as e:
+        raise CliError("--roms: %s" % e) from e
+
+
+def _listings(args, img, names, oracle, extents):
+    """``{key: Listing}`` of the command's image, stages, other spaces and ROM code."""
     if getattr(args, "linear", False):
-        return linear(img, extents=extents, names=names)
-    return descend(
+        return {img.space: linear(img, extents=extents, names=names)}
+    spaces = {img.space} | {other.space for other, _ in args.spaces.values()}
+    return listings(
         img,
         oracle=oracle,
+        stages=args.stages,
+        roms=_roms(args, spaces),
+        spaces=args.spaces,
         extents=extents,
         resolve=not args.no_resolve,
         prune=not args.no_prune,
@@ -144,35 +175,44 @@ def _listing(args, img, names, oracle, extents):
     )
 
 
+def _heading(lsts, key):
+    return "; ==== %s (%s) ====" % (key, lsts[key].space) if len(lsts) > 1 else None
+
+
 def cmd_dis(args, img, names, oracle, extents):
-    lst = _listing(args, img, names, oracle, extents)
+    lsts = _listings(args, img, names, oracle, extents)
     if args.source:
-        out = source(lst)
-        if args.check:
-            roundtrip(lst, out)
-        sys.stdout.write(out)
+        for lst in lsts.values():
+            if args.check:
+                roundtrip(lst)
+        sys.stdout.write(sections(lsts, source))
         return
-    inv = {n: a for a, n in lst.labels.items()}
-    windows = [_range(r, inv, args.count) for r in args.ranges]
-    for line in text(lst, bytes_column=not args.no_bytes).splitlines():
-        a = int(line[:4], 16)
-        if not windows or any(lo <= a < hi for lo, hi in windows):
-            print(line)
+    for key, lst in lsts.items():
+        if _heading(lsts, key):
+            print(_heading(lsts, key))
+        inv = {n: a for a, n in lst.labels.items()}
+        windows = [_range(r, inv, args.count) for r in args.ranges]
+        for line in text(lst, bytes_column=not args.no_bytes).splitlines():
+            a = int(line[:4], 16)
+            if not windows or any(lo <= a < hi for lo, hi in windows):
+                print(line)
 
 
 def cmd_xref(args, img, names, oracle, extents):
-    lst = _listing(args, img, names, oracle, extents)
-    inv = {n: a for a, n in lst.labels.items()} | {n: a for a, n in names.items()}
-    want = [(a, a + 1) for a in (_addr(t, inv) for t in args.addresses)]
-    want += [_range(r, inv, 1) for r in args.range]
-    for x in xrefs(lst, oracle):
-        if want and not any(lo <= x.addr < hi for lo, hi in want):
-            continue
-        if args.io and x.io is None:
-            continue
-        print(
-            "%04X  %04X  %-7s %s%s" % (x.addr, x.pc, x.kind, x.io or "", "  fact" if x.fact else "")
-        )
+    lsts = _listings(args, img, names, oracle, extents)
+    for key, lst in lsts.items():
+        if _heading(lsts, key):
+            print(_heading(lsts, key))
+        inv = {n: a for a, n in lst.labels.items()} | {n: a for a, n in names.items()}
+        want = [(a, a + 1) for a in (_addr(t, inv) for t in args.addresses)]
+        want += [_range(r, inv, 1) for r in args.range]
+        for x in xrefs(lst):
+            if want and not any(lo <= x.addr < hi for lo, hi in want):
+                continue
+            if args.io and x.io is None:
+                continue
+            fact = "  fact" if x.fact else ""
+            print("%04X  %04X  %-7s %s%s" % (x.addr, x.pc, x.kind, x.io or "", fact))
 
 
 def cmd_find(args, img, names, oracle, extents):
@@ -199,9 +239,17 @@ def cmd_find(args, img, names, oracle, extents):
 
 
 def cmd_info(args, img, names, oracle, extents):
-    lst = _listing(args, img, names, oracle, extents)
-    s = summary(lst, img, oracle)
-    sys.stdout.write(json.dumps(s, indent=1) + "\n" if args.json else summary_text(s))
+    lsts = _listings(args, img, names, oracle, extents)
+    got = {k: summary(lst, img if k == img.space else None) for k, lst in lsts.items()}
+    if args.json:
+        sys.stdout.write(
+            json.dumps(got if len(got) > 1 else next(iter(got.values())), indent=1) + "\n"
+        )
+        return
+    for key, s in got.items():
+        if _heading(lsts, key):
+            print(_heading(lsts, key))
+        sys.stdout.write(summary_text(s))
 
 
 def cmd_hex(args, img, names, oracle, extents):
@@ -247,6 +295,7 @@ _DESCENT = [
     (("--no-prune",), {"action": "store_true", "help": "follow unreachable branch sides"}),
     (("--no-resolve",), {"action": "store_true", "help": "no static jump-table resolution"}),
     (("--follow-rom",), {"action": "store_true", "help": "decode into banked-in ROM"}),
+    (("--roms",), {"action": "store_true", "help": "list executed ROM code from verified ROMs"}),
 ]
 _COMMANDS = {
     "dis": (
@@ -306,6 +355,7 @@ def _parser(prog, front=None):
     image.add_argument("image", metavar="IMAGE", help="PRG, VICE snapshot, dump or PATH@ADDR")
     image.add_argument("--base", metavar="ADDR", help="raw load address")
     image.add_argument("--kind", choices=("prg", "vsf", "dump", "raw"))
+    image.add_argument("--space", choices=SPACES, help="address space (default c64)")
     image.add_argument("--overlay", action="append", default=[], metavar="PATH@ADDR")
     image.add_argument("--labels", action="append", default=[], metavar="FILE")
     image.add_argument("-D", dest="define", action="append", default=[], metavar="NAME=ADDR")

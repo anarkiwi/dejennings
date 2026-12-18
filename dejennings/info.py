@@ -18,6 +18,7 @@ def summary(lst, img=None, oracle=None):
     smc = np.flatnonzero(k & (Klass.SMC_OPCODE | Klass.SMC_OPERAND)).tolist()
     return {
         "kind": img.kind if img is not None else None,
+        "space": lst.space,
         "header": dict(img.header) if img is not None else {},
         "segments": [list(s) for s in (img.merged() if img is not None else lst.spans)],
         "entries": {"$%04X" % a: w for a, w in sorted(lst.entries.items())},
@@ -32,6 +33,7 @@ def summary(lst, img=None, oracle=None):
         "unresolved": ["$%04X" % a for a in lst.unresolved],
         "unreachable": {"$%04X->$%04X" % s: w for s, w in sorted(lst.unreachable.items())},
         "bank_unknown": ["$%04X" % a for a in lst.bank_unknown],
+        "rom": {"$%04X" % a: n for a, n in sorted(lst.rom.items())},
     }
 
 
@@ -41,6 +43,8 @@ def summary_text(s):
     if s["kind"]:
         h = s["header"]
         out.append("file      %s %s" % (s["kind"], h.get("name", "")))
+    if s["space"] != "c64":
+        out.append("space     %s" % s["space"])
     for lo, hi in s["segments"]:
         out.append("segment   $%04X-$%04X  %d bytes" % (lo, hi - 1, hi - lo))
     for a, w in s["entries"].items():
@@ -67,4 +71,6 @@ def summary_text(s):
         out.append("unreachable  %s  %s" % (side, why))
     for a in s["bank_unknown"]:
         out.append("bank?     %s" % a)
+    for a, n in s["rom"].items():
+        out.append("rom       %s %s" % (a, n or ""))
     return "\n".join(out) + "\n"

@@ -168,6 +168,9 @@ class Listing:  # pylint: disable=too-many-instance-attributes
     vectors: Mapping = field(default_factory=dict)
     names: Mapping = field(default_factory=dict)
     fetches: Mapping = field(default_factory=dict)
+    space: str = "c64"
+    rom: Mapping = field(default_factory=dict)
+    oracle: Oracle | None = None
 
     def starts(self):
         """bool [65536]: every decoded instruction start."""
