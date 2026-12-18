@@ -27,7 +27,7 @@ dejennings dis game.prg --copy 0900:c000+200 --source --check   # a copied block
 `dj.listings` gives one listing per run stage, per address space and for the ROM code a run
 executed (docs/api.md, *Sections*).
 
-A PSID/RSID goes through pysidtracker (`pysidtracker dis tune.sid ...`), which reads the
+A PSID/RSID goes through jennings-handler (`jennings-handler dis tune.sid ...`), which reads the
 header, builds the image and its entries, and runs these commands.
 
 ```python
