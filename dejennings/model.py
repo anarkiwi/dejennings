@@ -8,6 +8,7 @@ from enum import IntFlag
 from typing import Mapping
 
 import numpy as np
+from cloudchaymber.flow.graph import return_edges
 
 __all__ = ["Copy", "Extent", "Insn", "Klass", "Listing", "Oracle", "Row", "flow_edges"]
 
@@ -138,6 +139,9 @@ class Insn:
         return self.mn, self.mode, self.size
 
 
+_JSR = 0x20
+
+
 def flow_edges(insns, resolved, sides=True):
     """``{(pc, next)}`` of ``insns``' successors (branch sides only with ``sides``) and of the
     ``resolved`` ``{transfer: targets}``."""
@@ -205,9 +209,32 @@ class Listing:  # pylint: disable=too-many-instance-attributes
 
         return instruction_bytes(self.mem, self.starts(), dict(self.fetches))
 
-    def edges(self):
-        """``{(pc, next)}``: static successors and resolved computed transfers."""
-        return flow_edges(self.insns, self.resolved)
+    def edges(self, *, calls=False, returns=False):
+        """``{(pc, next)}``: static successors and resolved computed transfers; with ``calls``
+        each ``JSR`` to its target, with ``returns`` each ``RTS`` to its callers' return sites."""
+        out = flow_edges(self.insns, self.resolved)
+        jsrs = {
+            pc: i.target for pc, i in self.insns.items() if i.op == _JSR and i.target is not None
+        }
+        if calls:
+            out |= set(jsrs.items())
+        if returns:
+            sites = {}
+            for pc, t in jsrs.items():
+                sites.setdefault(t, set()).add((pc + 3) & 0xFFFF)
+            rets = return_edges(self.mem, self._routine_succ(), sites)
+            out |= {(r, s) for r, ss in rets.items() for s in ss}
+        return out
+
+    def exits(self, entry):
+        """The sorted ``RTS`` pcs reached from ``entry`` without entering a callee."""
+        return sorted(return_edges(self.mem, self._routine_succ(), {entry: {entry}}))
+
+    def _routine_succ(self):
+        succ = {pc: [t for _, t in i.succ] for pc, i in self.insns.items()}
+        for t, gs in self.resolved.items():
+            succ.setdefault(t, []).extend(gs)
+        return succ
 
     def line_of(self, pc):
         """The 1-based row of the instruction at ``pc`` (``None`` if it is not a row)."""

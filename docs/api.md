@@ -115,8 +115,16 @@ statically. The CLI reads a JSON list of these fields.
 | `oracle` | the `Oracle` descent was given |
 
 Methods: `starts()` (bool mask), `primary()`, `code_bytes()` (cloudchaymber
-`instruction_bytes`, sized by fetched forms), `edges()`, `line_of(pc)`, `lines()` (`[[row,
-pc]]`), `counts()`.
+`instruction_bytes`, sized by fetched forms), `edges(calls=False, returns=False)`, `exits(entry)`,
+`line_of(pc)`, `lines()` (`[[row, pc]]`), `counts()`.
+
+`edges()` is `{(pc, next)}`: each instruction's static successors (a `JSR` falls through to its
+return site; both branch sides, a proven-unreachable side's target undecoded) and resolved
+computed transfers. `calls=True` adds each `JSR` to its static target; `returns=True` adds each
+`RTS` reached from a called routine to its callers' return sites (cloudchaymber
+`flow.graph.return_edges`: a nested `JSR` continues at its return site). `exits(entry)` is the
+sorted `RTS` pcs reached from `entry` the same way. `descend(prune=False)` keeps both sides of a
+forced branch decoded.
 
 `Insn`: `pc op mn mode size operand ref target succ forms illegal canonical via`, `end`,
 `shape()`; `mode` is cloudchaymber's, `succ` `flow.graph.successors`'.
@@ -142,6 +150,11 @@ under the bank at the instruction.
 - `dj.source(lst, cpu="6510", notes=True)` and `dj.roundtrip(lst, text=None)`: ACME source, and
   its assembly by `jennings.acme.Acme` compared with every span (`RoundTripError`); a copied span
   is `* = $SRC` and a `!pseudopc $DST { }` block, compared at `SRC`.
+- `dj.find(mem, pattern, lo=0, hi=0x10000)`: every `Match(addr, captures, buf)` of `pattern`
+  wholly in `[lo, hi)`, ascending and overlapping. `dj.Pattern(spec)` compiles hex literals,
+  `??`, `{name}` (a byte) and `{name:w}` (a little-endian word) to `length`, `literals`
+  `((offset, value), ...)` and `captures` `((name, offset, width), ...)`; `Match.u8(k)` and
+  `u16(k)` read at `addr + k`. `buf` is not compared.
 - `dejennings.xref.xrefs(lst, oracle=None)`: `Xref(pc, kind, addr, io, fact)`.
 - `dejennings.info.summary(lst, img, oracle)` and `summary_text`.
 - `dejennings.trace.run_calls(mem, calls, plays, budget, names, quiet)`: calls on jennings'
@@ -162,7 +175,7 @@ heading, and `info --json` gives `{key: summary}`.
 |---|---|---|
 | `dis [RANGE...] [--linear] [--source [--check]] [--no-bytes]` | listing or ACME source | `dis`, `dis --source`, `--auto-labels` |
 | `xref [ADDR...] [--range LO:HI] [--io]` | references with I/O registers and facts | `xref` |
-| `find PATTERN \| --text T [--dis]` | byte pattern (`??` wildcards) or text | `find --dis` |
+| `find PATTERN \| --text T [--dis]` | `dj.find` pattern (`??`, `{name}`, `{name:w}` captures printed `name=$VV`) or text | `find --dis` |
 | `info [--json]` | the summary | `info` |
 | `hex [RANGE...]` | hex dump | `hex` |
 | `trace [--call ADDR[:A[:X[:Y]]]] [--init [A]] [--play N] [--quiet]` | runs calls on jennings, each instruction printed | `run --trace` |
