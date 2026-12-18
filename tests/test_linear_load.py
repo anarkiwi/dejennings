@@ -101,7 +101,7 @@ def test_dump_raw_and_errors(tmp_path):
         dj.load(tmp_path / "missing.prg")
     with pytest.raises(LoadError):
         dj.load_bytes(b"\x01")
-    with pytest.raises(LoadError, match="pysidtracker dis"):
+    with pytest.raises(LoadError, match="jennings-handler dis"):
         dj.load_bytes(b"PSID" + bytes(0x7C))
     with pytest.raises(LoadError):
         dj.load_bytes(bytes(0x10001), base=0)

@@ -50,7 +50,7 @@ feature. unitracker-* are out of scope.
 | awhbitahl | `coverage.listing.Listing.disassemble` (`_walk`, `_resolve`, executed forced starts, dynamic edges, IRQ entries, `tables`, `names`, `inside`, `ranges`) | `descend(mem, entries, oracle=, extents=, inside=, names=)`; `Listing.lines()`, `edges()`, `resolved`, `facts`; `text()` |
 | awhbitahl | `tools/cover_sites.py` linear text of a RAM dump | `linear(mem, lo, hi)` + `text()` |
 | awhbitahl | `facts.LENGTH` | cloudchaymber `flow.graph.LEN` |
-| pysidtracker | `disasm.disassemble`, `entry_labels`, rows `(addr, raw, text)` | `linear(image)` of the `Image` `pysidtracker dis` builds: INIT/PLAY labels from the header; `Listing.rows` |
+| pysidtracker | `disasm.disassemble`, `entry_labels`, rows `(addr, raw, text)` | `linear(image)` of the `Image` `jennings-handler` builds: INIT/PLAY labels from the header; `Listing.rows` |
 | pysidtracker | `variants._decode`/`_disassembler` normalised instructions | `decode(m, pc).shape()`, `insn_text` |
 | pysidtracker | `relocate.walk_code` (descent in `[lo, hi)`, forced `CLC;BCC`-style branches end paths) | `descend(..., inside=[(lo, hi)])`: forced sides proven unreachable by cloudchaymber, on by default |
 | pysidtracker | `relocate_operands` relocation operands | `Listing.primary()` `Insn.size == 3` and `Insn.operand`; `Klass.OPERAND` |
@@ -69,16 +69,16 @@ feature. unitracker-* are out of scope.
 | sentinel-solver | `driver/disasm.py` `listing` (pc, text) over in-play RAM | `linear(ram, start, end)` rows + `insn_text` |
 | stairclymer | `__main__` text of a found sequence | `insn_text` |
 | vagrant-moses | `tools/mtrace.py` trace text | `insn_text(upper=True)`; `trace.run_calls` |
-| pygoattracker | `scripts/gt1_disasm.py` | `pysidtracker dis TUNE.sid` |
+| pygoattracker | `scripts/gt1_disasm.py` | `jennings-handler dis TUNE.sid` |
 | pygoattracker | `gt2match._step` decode (`jennings.opcodes.OPCODES`) | `decode(m, pc)` (`mn`, `mode`, `size`) |
 | pygoattracker | `gt2asm._ENCODE` | encoding is assembly: `jennings.assembler.encoding`; `decode.CANONICAL` gives which opcodes ACME re-encodes |
 | pygoattracker | `tests/_coverage.py`, `spec_coverage.py` (`Listing.lines[:, 1]`) | `descend(...).starts()` / `lines()` |
 | pydefmon | `scripts/coverage_seeds.py` successors seeds | `descend(...).edges()`, `Klass.UNRUN` |
 | pymusicassembler | `native.py` `walk_code`; tests' `successors`/`is_branch` | `descend(..., inside=...)`; `Insn.succ` |
-| pysidwizard | `scripts/sw_disasm.py` (via `pysidtracker.disasm`) | `pysidtracker dis TUNE.sid`; `linear` of its `Image` |
-| C64 users | inputs: raw at a load address, PRG, VICE snapshot, dump, several segments; PSID/RSID through `pysidtracker dis` | `load`, `--overlay`, `cli.main(loader=)` |
+| pysidwizard | `scripts/sw_disasm.py` (via `pysidtracker.disasm`) | `jennings-handler dis TUNE.sid`; `linear` of its `Image` |
+| C64 users | inputs: raw at a load address, PRG, VICE snapshot, dump, several segments; PSID/RSID through `jennings-handler dis` | `load`, `--overlay`, `cli.main(loader=)` |
 | C64 users | hardware register, CPU port, vector and KERNAL names | `c64` from `vagrant_moses.regnames`, `memmap`, `kernal.JUMP_TABLE` |
-| C64 users | entries: BASIC `SYS`, PSID init/play, `JMP` slots, installed IRQ/NMI vectors | `load` (BASIC `SYS`), `pysidtracker dis` (PSID init/play, `JMP` slots), `Listing.vectors` (values by `vsa.step`) |
+| C64 users | entries: BASIC `SYS`, PSID init/play, `JMP` slots, installed IRQ/NMI vectors | `load` (BASIC `SYS`), `jennings-handler dis` (PSID init/play, `JMP` slots), `Listing.vectors` (values by `vsa.step`) |
 | C64 users | banking: RAM under ROM, I/O vs character ROM, ROM calls named not followed | `Listing.bank`, `external`, `bank_unknown`, `follow_rom` |
 | C64 users | I/O accesses in xrefs, I/O never constant data | `Xref.io`, `dejennings xref --io`; `c64.io_mask()` |
 | C64 users | zero-config first run, summary | `dejennings dis FILE`, `dejennings info FILE` |

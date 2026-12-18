@@ -20,7 +20,7 @@ model `1541`, `1571`, `1581`: `dj.SPACES`).
 
 `Image.place(lo, data)` adds a segment (overlays; wraps at `$FFFF`); `Image.entry(addr, why,
 port)` adds an entry. A container dejennings does not read builds its `Image` and entries as
-plain data: a PSID/RSID is pysidtracker's (`pysidtracker dis`).
+plain data: a PSID/RSID is jennings-handler's (`jennings-handler dis`).
 
 ## Disassembling
 
@@ -173,7 +173,7 @@ progress on a terminal.
 
 `dejennings.cli.main(argv, loader=load, prog="dejennings", front=None)`: `loader(path, base,
 kind)` gives IMAGE's `Image` and entries, raising `LoadError`. A container format's front end
-(`pysidtracker dis`) passes its own and gets every command.
+(`jennings-handler`) passes its own and gets every command.
 
 `front`, a `dejennings.cli.FrontEnd` subclass, hooks a front end into every command. Each hook may
 raise `LoadError`, which is reported as a usage error:

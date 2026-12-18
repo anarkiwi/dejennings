@@ -1,6 +1,6 @@
 """What people have, as an image of the whole address space with its segments and entries:
 raw bytes at a load address, a PRG (with its BASIC ``SYS`` line), a VICE snapshot or a memory
-dump. Containers of other formats (a PSID/RSID is pysidtracker's) build an :class:`Image` and
+dump. Containers of other formats (a PSID/RSID is jennings-handler's) build an :class:`Image` and
 its entries themselves."""
 
 from __future__ import annotations
@@ -154,7 +154,7 @@ def load_bytes(data, base=None, kind=None):
         elif base is not None:
             kind = "raw"
         elif data[:4] in (b"PSID", b"RSID"):
-            raise LoadError("a PSID/RSID is read by pysidtracker: pysidtracker dis")
+            raise LoadError("a PSID/RSID is read by jennings-handler: jennings-handler dis")
         elif len(data) == 0x10000:
             kind = "dump"
         else:
