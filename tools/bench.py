@@ -29,7 +29,7 @@ import dejennings
 
 def one(path):
     """The record of one tune, descended in a fresh process."""
-    import jennings_handler  # pylint: disable=import-outside-toplevel
+    import jennings_handler  # pylint: disable=import-outside-toplevel,import-error
 
     rec = {"path": str(path)}
     try:
