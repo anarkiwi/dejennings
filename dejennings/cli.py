@@ -13,7 +13,7 @@ from .info import summary, summary_text
 from .labels import read_symbols
 from .linear import linear
 from .load import LoadError, load
-from .model import Extent, Oracle
+from .model import Copy, Extent, Oracle
 from .render import text
 from .xref import xrefs
 
@@ -27,7 +27,8 @@ class CliError(Exception):
 class FrontEnd:
     """A front end's hooks into :func:`main` (docs/api.md, *CLI*). Subclass it and override
     any of: :meth:`options` adds the front end's options to every command (and its help),
-    :meth:`load` gives IMAGE's ``Image``, and :meth:`facts` gives the run facts and extents.
+    :meth:`load` gives IMAGE's ``Image``, :meth:`facts` gives the run facts and extents, and
+    :meth:`copies` gives the blocks the run copied.
     Each may raise :class:`~dejennings.load.LoadError`, reported as a usage error."""
 
     #: The heading of the front end's options in each command's help.
@@ -49,6 +50,12 @@ class FrontEnd:
         :class:`~dejennings.model.Extent`, added to those of ``--facts`` and ``--extents``."""
         del args, img
         return None, []
+
+    def copies(self, args, img):
+        """A list of :class:`~dejennings.model.Copy` the run made of ``img``, added to those
+        of ``--copy``."""
+        del args, img
+        return []
 
 
 def _addr(spec, names=None):
@@ -77,6 +84,18 @@ def _range(spec, names, count):
         return _addr(lo, names), min(0x10000, _addr(lo, names) + int(n))
     lo = _addr(spec, names)
     return lo, min(0x10000, lo + count)
+
+
+def _copy(spec):
+    """The :class:`Copy` of ``SRC:DST+N`` (hex)."""
+    src, _, rest = spec.partition(":")
+    dst, plus, n = rest.rpartition("+")
+    if not plus:
+        raise CliError("--copy wants SRC:DST+N: %r" % spec)
+    try:
+        return Copy(_addr(src), _addr(dst), _addr(n))
+    except ValueError as e:
+        raise CliError("bad copy %r: %s" % (spec, e)) from e
 
 
 def oracle_from_json(data):
@@ -122,6 +141,7 @@ def _context(args, loader, front):
     extents = [Extent(**e) for e in _json(args.extents)] if args.extents else []
     try:
         given, more = front.facts(args, img)
+        args.copies = [_copy(c) for c in args.copy] + list(front.copies(args, img))
     except LoadError as e:
         raise CliError(str(e)) from e
     if given is not None and oracle is not None:
@@ -141,6 +161,7 @@ def _listing(args, img, names, oracle, extents):
         follow_rom=args.follow_rom,
         names=names,
         progress=sys.stderr.isatty(),
+        copies=args.copies,
     )
 
 
@@ -312,6 +333,9 @@ def _parser(prog, front=None):
     image.add_argument("--entry", action="append", default=[], metavar="ADDR")
     image.add_argument("--facts", metavar="JSON", help="oracle run facts")
     image.add_argument("--extents", metavar="JSON", help="memory extents")
+    image.add_argument(
+        "--copy", action="append", default=[], metavar="SRC:DST+N", help="the run copied a block"
+    )
     front.options(image.add_argument_group(front.title))
     ap = argparse.ArgumentParser(prog=prog, description=__doc__)
     sub = ap.add_subparsers(dest="command", required=True)

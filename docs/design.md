@@ -18,12 +18,13 @@ primitives: `flow.graph.LEN`/`STOPS`/`successors`/`return_edges`/`instruction_by
 
 | Module | Holds |
 |---|---|
-| `model` | `Oracle`, `Extent`, `Insn`, `Row`, `Klass`, `Listing` |
+| `model` | `Oracle`, `Extent`, `Copy`, `Insn`, `Row`, `Klass`, `Listing` |
 | `load` | `Image`; raw, PRG (+BASIC `SYS`), VICE snapshot, dump readers |
 | `c64` | vagrant-moses glue: regions per port, names, vectors, I/O mask |
 | `decode` | `decode`, `insn_text` (py65 text), `CANONICAL` (opcodes ACME re-encodes) |
 | `linear` | `linear`, `sweep` |
 | `descend` | the descent driver: walk, resolution, banking, vector installs, unreachable sides |
+| `copies` | the run view of copied blocks (`Copy`): placement and rendered spans |
 | `values` | value sets stored to the port and vectors, by `vsa.step` over straight-line code |
 | `build` | primary decodes, byte classes, labels, rows |
 | `labels` | the naming hook, symbol-file readers |
