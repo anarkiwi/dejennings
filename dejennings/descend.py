@@ -498,6 +498,7 @@ def descend(
     roms=None,
     copies=(),
     split_rom=True,
+    vectors=True,
 ):
     """The recursive-descent :class:`~dejennings.model.Listing` of ``mem`` (a memory image or
     an :class:`~dejennings.load.Image`) from ``entries`` and the ``oracle``'s facts; every
@@ -560,8 +561,8 @@ def descend(
         const = image & ~st.written
         values = stored_values(m, const, st.insns, preds, _PORT_CELLS) if sp.banked else {}
         bank = _banks(st, {a: port_of.get(a, c64.DEFAULT_PORT) for a in roots}, resolved, values)
-        vectors, more = _vectors(sp, m, st.insns, preds, const, bank)
-        new = {t: w for t, (w, _) in more.items() if t not in roots}
+        installed, more = _vectors(sp, m, st.insns, preds, const, bank)
+        new = {t: w for t, (w, _) in more.items() if t not in roots} if vectors else {}
         for t in new:
             port_of[t] = _port(more[t][1], port_of.get(t, c64.DEFAULT_PORT))
         roots.update(new)
@@ -602,9 +603,9 @@ def descend(
         external=external,
         bank=bank_arr,
         bank_unknown=tuple(sorted(st.unknown)),
-        vectors=vectors,
+        vectors=installed,
         tables=tables,
-        marks=_marks(st, bank_arr, vectors, loaded),
+        marks=_marks(st, bank_arr, installed, loaded),
         space=sp.name,
         rom=in_rom,
         origins=view.origins,

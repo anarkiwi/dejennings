@@ -193,6 +193,13 @@ def test_irq_vector_install_is_an_entry(asm):
     text = dj.text(lst)
     assert "INC VIC_EXTCOL" in text and "STA RAM_IRQ_VECTOR" in text
     assert lst.external[sym["irq"] + 6] == (0xEA31, "rom")
+    off, _ = listing(asm, IRQ_PROGRAM, vectors=False)
+    assert off.vectors == lst.vectors and sym["irq"] not in off.entries
+    assert sym["irq"] not in off.insns and set(off.insns) == set(lst.insns) - {
+        sym["irq"],
+        sym["irq"] + 3,
+        sym["irq"] + 6,
+    }
 
 
 def test_io_mirror_named_and_round_trips(asm):
