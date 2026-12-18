@@ -9,7 +9,7 @@ from typing import Mapping
 
 import numpy as np
 
-__all__ = ["Extent", "Insn", "Klass", "Listing", "Oracle", "Row", "flow_edges"]
+__all__ = ["Copy", "Extent", "Insn", "Klass", "Listing", "Oracle", "Row", "flow_edges"]
 
 
 class Klass(IntFlag):
@@ -95,6 +95,20 @@ class Extent:
 
 
 @dataclass(frozen=True)
+class Copy:
+    """The run copied the load-image bytes ``[src, src+n)`` unchanged to ``[dst, dst+n)``."""
+
+    src: int
+    dst: int
+    n: int
+
+    def __post_init__(self):
+        for a in (self.src, self.dst):
+            if self.n < 1 or not 0 <= a <= 0x10000 - self.n:
+                raise ValueError("$%X+%d is not a range in 64 KiB" % (a, self.n))
+
+
+@dataclass(frozen=True)
 class Insn:
     """One decoded instruction: cloudchaymber ``mode``, ``ref`` the address its operand
     names, ``target`` its static transfer, ``succ`` flow.graph's successors, ``forms`` the
@@ -168,6 +182,11 @@ class Listing:  # pylint: disable=too-many-instance-attributes
     vectors: Mapping = field(default_factory=dict)
     names: Mapping = field(default_factory=dict)
     fetches: Mapping = field(default_factory=dict)
+    space: str = "c64"
+    rom: Mapping = field(default_factory=dict)
+    oracle: Oracle | None = None
+    origins: Mapping = field(default_factory=dict)
+    unplaced: tuple = ()
 
     def starts(self):
         """bool [65536]: every decoded instruction start."""

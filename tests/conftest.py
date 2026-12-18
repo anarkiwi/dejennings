@@ -31,6 +31,12 @@ def assemble(src):
     return img, a.symbols()
 
 
+def prg_bytes(img):
+    """The PRG of ``img``'s first segment."""
+    lo, hi = img.merged()[0]
+    return bytes([lo & 0xFF, lo >> 8]) + img.mem[lo:hi].tobytes()
+
+
 @pytest.fixture(name="asm")
 def fixture_asm():
     return assemble

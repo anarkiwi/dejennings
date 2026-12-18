@@ -20,6 +20,7 @@ __all__ = ["Image", "LoadError", "load", "load_bytes"]
 _VSF = b"VICE Snapshot File\x1a"
 _VSF_VERSION = b"VICE Version\x1a"
 _BASIC_START = 0x0801
+_CLOCK64 = (1, 4)
 
 
 class LoadError(ValueError):
@@ -30,7 +31,8 @@ class LoadError(ValueError):
 class Image:
     """``mem`` uint8 [65536] with the ``segments`` ``[lo, hi)`` loaded, ``entries``
     ``{address: why}``, ``ports`` ``{entry: $01 value}``, the ``kind`` of file read,
-    ``extents`` it declares (a BASIC stub) and its ``header`` fields."""
+    ``extents`` it declares (a BASIC stub), its ``header`` fields and the address ``space``
+    it is in (``c64``, or a drive model: :data:`dejennings.space.SPACES`)."""
 
     mem: np.ndarray = field(default_factory=lambda: np.zeros(0x10000, np.uint8))
     segments: list = field(default_factory=list)
@@ -39,6 +41,7 @@ class Image:
     kind: str = "raw"
     extents: list = field(default_factory=list)
     header: dict = field(default_factory=dict)
+    space: str = "c64"
 
     def place(self, lo, data):
         """Copy ``data`` to ``lo``, wrapping at ``$FFFF``, and record its segments."""
@@ -103,6 +106,18 @@ def _prg(img, data):
     return img
 
 
+def _maincpu(img, body, version):
+    """The registers of a ``MAINCPU`` module: its clock is 8 bytes from version 1.4 (VICE
+    3.10's C64), 4 bytes before."""
+    at = 8 if version >= _CLOCK64 else 4
+    if len(body) < at + 6:
+        raise LoadError("MAINCPU module %d.%d is truncated" % version)
+    img.header.update(zip(("a", "x", "y", "sp"), body[at : at + 4]))
+    img.header["pc"] = body[at + 4] | body[at + 5] << 8
+    if len(body) > at + 6:
+        img.header["p"] = body[at + 6]
+
+
 def _vsf(img, data):
     at = len(_VSF) + 2 + 16
     if data[at : at + len(_VSF_VERSION)] == _VSF_VERSION:
@@ -118,11 +133,8 @@ def _vsf(img, data):
             img.place(0, body[4 : 4 + 0x10000])
             img.header["port"] = body[0] | ~body[1] & 7
             img.header["port_data"], img.header["port_dir"] = body[0], body[1]
-        elif name == "MAINCPU" and len(body) >= 10:
-            img.header["pc"] = body[8] | body[9] << 8
-            img.header.update(zip(("a", "x", "y", "sp"), body[4:8]))
-            if len(body) >= 11:
-                img.header["p"] = body[10]
+        elif name == "MAINCPU":
+            _maincpu(img, body, (data[at + 16], data[at + 17]))
         at += size
     if not img.segments:
         raise LoadError("no C64MEM module in the snapshot")

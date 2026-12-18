@@ -19,7 +19,13 @@ dejennings dis game.prg           # annotated listing from the BASIC SYS line
 dejennings dis game.prg --source --check > game.a   # ACME source, round trip proven
 dejennings xref game.prg --io     # which code touches which chip register
 dejennings dis dump.bin@0801 --entry 080d --facts facts.json --extents tables.json --labels syms.txt
+dejennings dis run.bin --facts facts.json --roms   # executed KERNAL/BASIC listed from verified ROMs
+dejennings dis drive.bin@0500 --space 1541 --entry 0500   # drive code with VIA and job-queue names
+dejennings dis game.prg --copy 0900:c000+200 --source --check   # a copied block as !pseudopc
 ```
+
+`dj.listings` gives one listing per run stage, per address space and for the ROM code a run
+executed (docs/api.md, *Sections*).
 
 A PSID/RSID goes through pysidtracker (`pysidtracker dis tune.sid ...`), which reads the
 header, builds the image and its entries, and runs these commands.

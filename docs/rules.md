@@ -52,12 +52,52 @@ How dejennings decides what is code, what it is called and how it is written out
   vectors and KERNAL entries, under the bank at the instruction; xrefs carry the register of
   every I/O access.
 
+## Address spaces
+
+- A listing is of one address space (`Image.space`, `Listing.space`): the C64's, or a 1541's,
+  1571's or 1581's. A drive's I/O is the windows of its chips in `vagrant_moses.regnames.DRIVES`
+  (mirrors included), its ROM the DOS ROM's place in `vagrant_moses.roms.DRIVE_ROMS`, the rest
+  RAM. No port banks a drive, its job queue is not a port, and it has no RAM vectors.
+- Drive operands name VIA, WD1770 and CIA registers and the DOS job queue (`JOBk`,
+  `TRACKk`/`SECTORk`, `BUFk`) from `regnames.lookup(addr, drive=)`.
+
+## ROM under a run
+
+- An executed start ran from ROM when it is in a ROM range of its space, no store of the run
+  writes it, and the image does not explain it: unloaded there, or its byte is not an opcode
+  fetched there. With `roms` given, the ROM's byte must be one fetched there.
+- ROM starts are left out of the listing, named in `Listing.rom` (the KERNAL jump table, then
+  vagrant-moses' `KERNAL_ROUTINES` and `BASIC_ROUTINES`), and transfers into them are external
+  (`rom`).
+- From verified ROM bytes, the ROM code is a listing of its own (`KEY.rom`): the executed starts
+  decoded from the ROM, nothing decoded statically past them, its spans the instructions.
+
+## Stages
+
+- A run cut at each first execution of a byte it wrote gives stages; each stage is listed from
+  its own memory at the cut and its own facts, never a union of generations at one address.
+- A stage's spans are the image's segments and the bytes earlier stages wrote (all 64 KiB
+  without an image); its cut PC is an entry (`stage`, label `STAGE`) under the stage's `$01`.
+  Stage 0 keeps the image's entries and extents.
+
 ## Overlapping starts
 
 One decode is primary: executed starts first, then ascending addresses, each claiming bytes no
 earlier primary holds. Every other start is kept in `insns` and `overlaps`; its label is an
 equate `name = primary + k` in source and a comment on the primary's row in text. A start whose
 first byte no primary holds renders as data with its label.
+
+## Copies
+
+- A `Copy(src, dst, n)` is a block the run copied unchanged from its load address `src` to its
+  run address `dst`. Descent sees the run view: the load bytes `[src, src+n)` at `[dst, dst+n)`.
+- The block is listed once, at its run address: `[dst, dst+n)` is a span of its own and
+  `[src, src+n)` is not rendered. `dst` is an entry only if something else makes it one.
+- A copy whose source is not loaded, or whose run range meets another rendered span or another
+  copy's run range, is not placed: it is listed in `unplaced` and its source stays listed at
+  `src`.
+- Text marks the first row of a copied span `loaded at $SRC`; source assembles it at `src` in a
+  `!pseudopc $DST` block, and `roundtrip` compares the bytes at `src` with the run view at `dst`.
 
 ## Rows
 

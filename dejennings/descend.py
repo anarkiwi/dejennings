@@ -12,16 +12,17 @@ from cloudchaymber.isa import ILLEGAL_OPCODES, is_rmw, is_store
 from cloudchaymber.vsa import FALLTHRU, TAKEN, bits
 from cloudchaymber.vsa.resolve import Tables
 from tqdm import tqdm
-from vagrant_moses import memmap as mm
 
 from . import c64
 from .build import build
+from .copies import run_view
 from .decode import as_image, decode
 from .load import Image
 from .model import Klass, Oracle, flow_edges
+from .space import space as space_of
 from .values import stored_values
 
-__all__ = ["descend"]
+__all__ = ["descend", "rom_listing", "rom_starts"]
 
 _JSR, _JMP_IND, _RTS, _RTI, _BRK = 0x20, 0x6C, 0x60, 0x40, 0x00
 _GARBAGE = ILLEGAL_OPCODES | {_BRK}
@@ -37,12 +38,14 @@ class _State:  # pylint: disable=too-many-instance-attributes
     fetches: dict
     written: np.ndarray
     follow_rom: bool
+    sp: object
     pruned: set = field(default_factory=set)
     known: dict = field(default_factory=dict)
     insns: dict = field(default_factory=dict)
     bank: dict = field(default_factory=dict)
     external: dict = field(default_factory=dict)
     unknown: set = field(default_factory=set)
+    rom: frozenset = frozenset()
 
 
 def _forms(st, pc):
@@ -72,12 +75,14 @@ def _patched(st, i):
     return bool(st.written[cells].any())
 
 
-def _where(addr, mask):
-    """``ram``, ``rom``, ``io`` or ``mixed``: what ``addr`` reads under the port bit set
-    ``mask`` (a bitmask over the eight low-bit values)."""
+def _where(sp, addr, mask):
+    """``ram``, ``rom``, ``io`` or ``mixed``: what ``addr`` reads in space ``sp`` under the
+    port bit set ``mask`` (a bitmask over the eight low-bit values)."""
+    if not sp.banked:
+        return sp.region(addr, 0)
     if addr < 0xA000 or 0xC000 <= addr < 0xD000 or not mask:
         return "ram"
-    kinds = {c64.region(addr, b) for b in bits(mask).tolist()}
+    kinds = {sp.region(addr, b) for b in bits(mask).tolist()}
     kinds = {"rom" if k in ("basic", "kernal", "chargen") else k for k in kinds}
     return kinds.pop() if len(kinds) == 1 else "mixed"
 
@@ -95,9 +100,12 @@ def _walk(st, roots, progress=None):
                 todo.extend((t, old | mask) for _, t in st.insns[pc].succ)
             continue
         mask = st.known.get(pc, mask) or mask
+        if pc in st.rom:
+            st.external.setdefault(pc, "rom")
+            continue
         if pc not in st.executed:
             cells = (pc + np.arange(int(LEN[st.m[pc]]))) & 0xFFFF
-            where = _where(pc, mask)
+            where = _where(st.sp, pc, mask)
             if where in ("rom", "io") and not (where == "rom" and st.follow_rom):
                 st.external.setdefault(pc, where)
                 continue
@@ -187,8 +195,8 @@ def _resolve(st, oracle, roots, image, resolve, resolvers, extents_cells):
     for p, q in oracle.edges if oracle is not None else ():
         edges.setdefault(p, set()).add(q)
     executed = np.zeros(0x10000, bool)
-    if oracle is not None and oracle.executed:
-        executed[np.fromiter(oracle.executed, np.int64) & 0xFFFF] = True
+    if st.executed:
+        executed[np.fromiter(st.executed, np.int64)] = True
     read_only = np.zeros(0x10000, bool)
     if oracle is not None:
         read_only = oracle.read() & ~oracle.written()
@@ -314,16 +322,18 @@ def _banks(st, entries_ports, resolved, values):
     return bank
 
 
-def _vectors(m, insns, preds, const, bank):
+def _vectors(sp, m, insns, preds, const, bank):
     """``({vector: targets}, {target: (why, port bit set)})`` of the interrupt vectors the
     decoded code installs with known values."""
+    if not sp.vectors:
+        return {}, {}
     cells = set()
-    for lo in c64.VECTORS:
+    for lo in sp.vectors:
         cells |= {lo, lo + 1}
     got = stored_values(m, const, insns, preds, cells)
     vectors, entries = {}, {}
     for pc, stored in got.items():
-        for lo, (_, why) in c64.VECTORS.items():
+        for lo, (_, why) in sp.vectors.items():
             v_lo, v_hi = stored.get(lo), stored.get(lo + 1)
             if v_lo is None or v_hi is None:
                 continue
@@ -345,7 +355,7 @@ def _prune(st, roots, resolved, oracle):
     starts = set(st.insns)
     edges = flow_edges(st.insns, resolved, sides=False)
     if oracle is not None:
-        edges |= set(oracle.edges)
+        edges |= {(p, q) for p, q in oracle.edges if p in starts and q in starts}
     stored = np.flatnonzero(st.written | _static_written(st.insns, indexed=True)).tolist()
     return unreachable(
         st.m.tobytes(),
@@ -353,7 +363,7 @@ def _prune(st, roots, resolved, oracle):
         edges,
         sorted(roots),
         stored=stored,
-        volatile=mm.VOLATILE,
+        volatile=st.sp.volatile,
         fetches=dict(st.fetches),
     )
 
@@ -366,7 +376,7 @@ def _marks(st, bank, vectors, loaded):
         if i.ref is None or i.mode in ("imm", "rel") or i.mn in ("JMP", "JSR"):
             continue
         b = int(bank[pc])
-        kind = _where(i.ref, 1 << b if b >= 0 else _ALL_BITS)
+        kind = _where(st.sp, i.ref, 1 << b if b >= 0 else _ALL_BITS)
         if kind == "io":
             io.add(i.ref)
         elif kind == "rom":
@@ -419,6 +429,55 @@ def _spans(img, insns, extents):
     return sorted(spans)
 
 
+def _rom_bytes(roms):
+    """int16 [65536]: the ``roms`` ``{base: bytes}`` placed, -1 where none is."""
+    out = np.full(0x10000, -1, np.int16)
+    for base, data in (roms or {}).items():
+        data = np.frombuffer(bytes(data), np.uint8)
+        out[base : base + data.size] = data[: 0x10000 - base]
+    return out
+
+
+def rom_starts(sp, m, loaded, oracle, roms=None):
+    """``{start: name}`` of the oracle's executed starts that ran from ROM in space ``sp``: in
+    a ROM range, not written by the run, and not explained by the image (unloaded there, or
+    its byte is not an opcode fetched there). ``roms`` ``{base: bytes}``, when given, must
+    hold a fetched opcode at the start."""
+    rom = np.zeros(0x10000, bool)
+    for lo, hi in sp.rom:
+        rom[lo:hi] = True
+    written, given = oracle.written(), _rom_bytes(roms)
+    out = {}
+    for pc in sorted(a & 0xFFFF for a in oracle.executed):
+        if not rom[pc] or written[pc]:
+            continue
+        forms = set(oracle.fetches.get(pc, ()))
+        if loaded[pc] and (not forms or int(m[pc]) in forms):
+            continue
+        if roms is not None and forms and int(given[pc]) not in forms:
+            continue
+        out[pc] = sp.rom_name(pc)
+    return out
+
+
+def rom_listing(lst, roms, **kw):
+    """The :class:`~dejennings.model.Listing` of the ROM code ``lst`` ran (``lst.rom``),
+    decoded from ``roms`` ``{base: bytes}``: ``lst.oracle``'s facts at those starts, nothing
+    decoded statically past them; ``kw`` go to :func:`descend`."""
+    img, oracle = Image(space=lst.space), lst.oracle
+    given = _rom_bytes(roms)
+    starts = {pc for pc in lst.rom if given[pc] >= 0}
+    img.mem[given >= 0] = given[given >= 0].astype(np.uint8)
+    sub = Oracle(
+        executed=frozenset(starts),
+        edges=frozenset((p, q) for p, q in oracle.edges if p in starts),
+        fetches={a: v for a, v in oracle.fetches.items() if a in starts},
+        accesses={k: v for k, v in oracle.accesses.items() if k[0] in starts},
+    )
+    kw = {"resolve": False, "prune": False, **kw}
+    return descend(img, oracle=sub, follow_rom=True, inside=(), split_rom=False, **kw)
+
+
 # pylint: disable-next=too-many-arguments,too-many-locals,too-many-statements
 def descend(
     mem,
@@ -435,12 +494,18 @@ def descend(
     names=None,
     labeler=None,
     progress=False,
+    space=None,
+    roms=None,
+    copies=(),
+    split_rom=True,
 ):
     """The recursive-descent :class:`~dejennings.model.Listing` of ``mem`` (a memory image or
     an :class:`~dejennings.load.Image`) from ``entries`` and the ``oracle``'s facts; every
     argument is optional (docs/api.md, *descend*)."""
     img = mem if isinstance(mem, Image) else None
     m = (img.mem if img is not None else as_image(mem)).copy()
+    sp = space_of(space or (img.space if img is not None else "c64"))
+    view = run_view(m, img.merged() if img is not None and img.segments else None, copies)
     oracle = oracle if oracle is not None else Oracle()
     extents = tuple(extents) + (tuple(img.extents) if img is not None else ())
     roots = {}
@@ -456,11 +521,12 @@ def descend(
             roots.setdefault(p, "table")
     port_of = dict(img.ports) if img is not None else {}
     port_of.update(ports or {})
-    loaded = img.loaded() if img is not None else np.ones(0x10000, bool)
-    io = c64.io_mask()
-    image = loaded & ~io
+    loaded = (img.loaded() if img is not None else np.ones(0x10000, bool)) | view.runs
+    image = loaded & ~sp.io
     executed = frozenset(a & 0xFFFF for a in oracle.executed)
     written = oracle.written()
+    in_rom = rom_starts(sp, m, loaded, oracle, roms) if split_rom else {}
+    executed -= set(in_rom)
     progress_bar = tqdm(desc="descend", unit="insn", disable=not progress, leave=False)
     pruned, known, tried = {}, {}, not prune
     for _ in range(6):
@@ -471,8 +537,10 @@ def descend(
             dict(oracle.fetches),
             written.copy(),
             follow_rom,
+            sp,
             set(pruned),
             known,
+            rom=frozenset(in_rom),
         )
         seeds = [(a, 1 << (port_of.get(a, c64.DEFAULT_PORT) & 7)) for a in sorted(roots)]
         seeds += [(a, _ALL_BITS) for a in sorted(executed)]
@@ -490,9 +558,9 @@ def descend(
         )
         preds = _preds(st.insns, resolved)
         const = image & ~st.written
-        values = stored_values(m, const, st.insns, preds, _PORT_CELLS)
+        values = stored_values(m, const, st.insns, preds, _PORT_CELLS) if sp.banked else {}
         bank = _banks(st, {a: port_of.get(a, c64.DEFAULT_PORT) for a in roots}, resolved, values)
-        vectors, more = _vectors(m, st.insns, preds, const, bank)
+        vectors, more = _vectors(sp, m, st.insns, preds, const, bank)
         new = {t: w for t, (w, _) in more.items() if t not in roots}
         for t in new:
             port_of[t] = _port(more[t][1], port_of.get(t, c64.DEFAULT_PORT))
@@ -518,7 +586,7 @@ def descend(
     return build(
         m,
         st.insns,
-        spans=_spans(img, st.insns, extents),
+        spans=view.spans(_spans(img, st.insns, extents)),
         loaded=loaded,
         executed=executed,
         oracle=oracle,
@@ -537,4 +605,8 @@ def descend(
         vectors=vectors,
         tables=tables,
         marks=_marks(st, bank_arr, vectors, loaded),
+        space=sp.name,
+        rom=in_rom,
+        origins=view.origins,
+        unplaced=view.unplaced,
     )

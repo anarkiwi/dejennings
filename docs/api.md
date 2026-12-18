@@ -8,13 +8,14 @@ import dejennings as dj
 
 `dj.load(path, base=None, kind=None)` and `dj.load_bytes(data, base=None, kind=None)` return an
 `Image`: `mem` (uint8 [65536]), `segments` (`[lo, hi)` loaded), `entries` (`{address: why}`),
-`ports` (`{entry: $01 value}`), `kind`, `extents` and `header`.
+`ports` (`{entry: $01 value}`), `kind`, `extents`, `header` and `space` (`c64`, or a drive
+model `1541`, `1571`, `1581`: `dj.SPACES`).
 
 | Input | How it is read | Entries |
 |---|---|---|
 | `PATH@ADDR`, `base=` | raw bytes at `ADDR` | `--entry` only |
 | PRG | two-byte load address | a BASIC stub at `$0801`: its `SYS` target (`vagrant_moses.kernal.sys_addr`), the stub an extent `BASIC` |
-| VICE snapshot (`.vsf`) | the `C64MEM` module's RAM and port (`header` `port`, `port_data`, `port_dir`), the `MAINCPU` PC and registers (`header` `a`, `x`, `y`, `sp`, `p`) | `pc` |
+| VICE snapshot (`.vsf`) | the `C64MEM` module's RAM and port (`header` `port`, `port_data`, `port_dir`), the `MAINCPU` PC and registers (`header` `a`, `x`, `y`, `sp`, `p`; an 8-byte clock first from module version 1.4, VICE 3.10's, 4 bytes before) | `pc` |
 | 64 KiB dump | all memory at `$0000` | `--entry` only |
 
 `Image.place(lo, data)` adds a segment (overlays; wraps at `$FFFF`); `Image.entry(addr, why,
@@ -30,10 +31,40 @@ extents stay data.
 
 `dj.descend(mem, entries=(), *, oracle=None, extents=(), inside=None, resolve=True,
 resolvers=(), prune=True, ports=None, follow_rom=False, names=None, labeler=None,
-progress=False)`: recursive descent (docs/rules.md). `mem` is an `Image` or 64 KiB; `entries` a
-list or `{address: why}` added to the image's; `inside` `[lo, hi)` bounds static decoding
-(default: the loaded segments); `ports` `{entry: $01}`; `resolvers` are callables
-`(mem, insns, unresolved) -> {transfer: targets}` asked after the oracle and cloudchaymber.
+progress=False, space=None, roms=None, copies=(), split_rom=True)`: recursive descent
+(docs/rules.md). `mem` is an `Image` or 64 KiB;
+`entries` a list or `{address: why}` added to the image's; `inside` `[lo, hi)` bounds static
+decoding (default: the loaded segments); `ports` `{entry: $01}`; `resolvers` are callables
+`(mem, insns, unresolved) -> {transfer: targets}` asked after the oracle and cloudchaymber;
+`copies` are `Copy`s the run made (docs/rules.md, *Copies*); `space` overrides the image's
+address space; `roms` `{base: bytes}` checks which executed starts ran from ROM, and
+`split_rom=False` keeps them in the listing (docs/rules.md, *ROM under a run*).
+
+`dejennings.descend.rom_listing(lst, roms, **kw)`: the listing of the ROM code `lst` ran
+(`lst.rom`), decoded from `roms` `{base: bytes}` at the oracle's executed starts only.
+`dj.verified_roms(space="c64")`: `{base: bytes}` of the C64's BASIC and KERNAL or a drive's
+DOS ROM, SHA-256 verified by vagrant-moses (`roms.load_roms`, `roms.drive_rom`).
+
+### Sections
+
+`dj.listings(img, *, oracle=None, stages=(), roms=None, spaces=None, progress=False, **kw)`:
+`{key: Listing}`, `kw` going to `descend` for `img`:
+
+| Key | Listing |
+|---|---|
+| `c64` (the image's space) | `img` with `oracle`, when no stages are given |
+| `stage0`, `stage1`, ... | one per run stage: the stage's memory and facts (docs/rules.md, *Stages*) |
+| each key of `spaces` | `spaces` `{key: (Image, Oracle or None)}`: another address space, e.g. `drive8` a 1541's |
+| `KEY.rom` | the ROM code listing `KEY` ran, from `roms` `{space: {base: bytes}}` |
+
+`dj.Stage(index, mem, oracle, pc, cycle=0, end=None, port=$37)`: a stage cut at the first
+execution of a byte the run wrote (stage 0 starts at the run's first PC). `Stage.of(stage,
+index)` reads awhbitahl's `freerun.Stage` by attribute (`pc`, `cycle`, `end`, `facts.starts`,
+`edges`, `fetches`, `accesses`, `entries`, `state.ram`, `port_data`, `port_dir`) without
+importing it; `listings` takes either. `Stage.image(base=None, written=None)` is its `Image`.
+
+`dj.sections(lsts, render=text)`: each listing rendered under `; ==== KEY (SPACE) ====` (none
+for a single listing); `render=dj.source` gives one ACME source per section.
 
 Both return a `Listing`, whatever was given: adding oracle facts, extents or symbols improves the
 same call.
@@ -54,6 +85,11 @@ reads it from JSON: `{"executed": [...], "edges": [[pc, next]], "fetches": {"add
 `vector`, `split` (low bytes at `start`, high bytes at `high`). Extent bytes are never decoded
 statically. The CLI reads a JSON list of these fields.
 
+### Copy
+
+`dj.Copy(src, dst, n)`: the run copied the load-image bytes `[src, src+n)` unchanged to
+`[dst, dst+n)`; both ranges lie in 64 KiB and `n` is at least 1 (`ValueError` otherwise).
+
 ## Listing
 
 | Field | Meaning |
@@ -72,6 +108,11 @@ statically. The CLI reads a JSON list of these fields.
 | `bank`, `bank_unknown` | int16 [65536] port low bits per start (-1 unknown, -2 not code); starts reached with several banks |
 | `vectors` | `{vector: targets}` interrupt vectors the code installs |
 | `names` | symbol names used in operands |
+| `origins` | `{dst: src}`: the spans that are placed copies, listed at their run address `dst` and loaded at `src` |
+| `unplaced` | the `Copy`s not placed |
+| `space` | the address space listed (`c64`, `1541`, ...) |
+| `rom` | `{start: name}` executed starts that ran from ROM, left out (name `None` where vagrant-moses names none) |
+| `oracle` | the `Oracle` descent was given |
 
 Methods: `starts()` (bool mask), `primary()`, `code_bytes()` (cloudchaymber
 `instruction_bytes`, sized by fetched forms), `edges()`, `line_of(pc)`, `lines()` (`[[row,
@@ -99,7 +140,8 @@ under the bank at the instruction.
   upper-case hex.
 - `dj.insn_text(mem, pc, labels=None, upper=False)`: py65's `instruction_at` text.
 - `dj.source(lst, cpu="6510", notes=True)` and `dj.roundtrip(lst, text=None)`: ACME source, and
-  its assembly by `jennings.acme.Acme` compared with every span (`RoundTripError`).
+  its assembly by `jennings.acme.Acme` compared with every span (`RoundTripError`); a copied span
+  is `* = $SRC` and a `!pseudopc $DST { }` block, compared at `SRC`.
 - `dejennings.xref.xrefs(lst, oracle=None)`: `Xref(pc, kind, addr, io, fact)`.
 - `dejennings.info.summary(lst, img, oracle)` and `summary_text`.
 - `dejennings.trace.run_calls(mem, calls, plays, budget, names, quiet)`: calls on jennings'
@@ -108,7 +150,13 @@ under the bank at the instruction.
 ## CLI
 
 `dejennings dis|xref|find|info|hex|trace IMAGE [--base ADDR] [--kind K] [--overlay PATH@ADDR]
-[--labels FILE] [-D NAME=ADDR] [--entry ADDR] [--facts JSON] [--extents JSON]`
+[--labels FILE] [-D NAME=ADDR] [--entry ADDR] [--facts JSON] [--extents JSON]
+[--copy SRC:DST+N] [--space SPACE]`
+
+`--copy` (repeatable, `SRC`, `DST` and `N` hex) gives descent a `Copy`. `--space` sets the
+image's address space (`c64`, `1541`, `1571`, `1581`). With several listings (stages, other
+spaces, ROM code) `dis`, `xref` and `info` print each under its `; ==== KEY (SPACE) ====`
+heading, and `info --json` gives `{key: summary}`.
 
 | Command | Does | jennings command it replaces |
 |---|---|---|
@@ -119,7 +167,8 @@ under the bank at the instruction.
 | `hex [RANGE...]` | hex dump | `hex` |
 | `trace [--call ADDR[:A[:X[:Y]]]] [--init [A]] [--play N] [--quiet]` | runs calls on jennings, each instruction printed | `run --trace` |
 
-Descent options: `--linear`, `--no-prune`, `--no-resolve`, `--follow-rom`. Long jobs show tqdm
+Descent options: `--linear`, `--no-prune`, `--no-resolve`, `--follow-rom`, `--roms` (list
+the executed ROM code from `dj.verified_roms`). Long jobs show tqdm
 progress on a terminal.
 
 `dejennings.cli.main(argv, loader=load, prog="dejennings", front=None)`: `loader(path, base,
@@ -134,3 +183,6 @@ raise `LoadError`, which is reported as a usage error:
 | `title`, `options(group)` | add the front end's options to every command, under `title` in its help |
 | `load(args, loader, path, base, kind)` | IMAGE's `Image` (default `loader(path, base, kind)`); `args` holds every option |
 | `facts(args, img)` | `(oracle, extents)`: an `Oracle` (or `None`) and `Extent`s, after `--overlay` and `--entry` are in `img`. Its extents add to `--extents`; its oracle and `--facts` exclude each other |
+| `copies(args, img)` | a list of `Copy` the run made of `img` (default `[]`), added to `--copy`'s |
+| `stages(args, img)` | the run's stages (`Stage`s or awhbitahl `freerun.Stage`s; default `[]`): a listing per stage replaces the one listing |
+| `spaces(args, img)` | `{key: (Image, Oracle or None)}` other address spaces to list (default `{}`) |

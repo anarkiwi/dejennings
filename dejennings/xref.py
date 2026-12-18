@@ -7,7 +7,7 @@ from dataclasses import dataclass
 
 from cloudchaymber.isa import is_read, is_rmw, is_store
 
-from . import c64
+from .space import space
 
 __all__ = ["Xref", "io_touched", "xrefs"]
 
@@ -41,18 +41,20 @@ def _kind(i):
 
 
 def _io(lst, pc, addr):
-    if not 0xD000 <= addr <= 0xDFFF:
+    sp = space(lst.space)
+    if not sp.io[addr]:
         return None
     b = None if lst.bank is None or lst.bank[pc] < 0 else int(lst.bank[pc])
-    if b is not None and c64.region(addr, b) != "io":
+    if sp.banked and b is not None and sp.region(addr, b) != "io":
         return None
-    return c64.hardware_name(addr, b) or "IO_%04X" % addr
+    return sp.hardware_name(addr, b) or "IO_%04X" % addr
 
 
 def xrefs(lst, oracle=None):
     """Every :class:`Xref` of ``lst``'s instructions, then the oracle's accesses
     (``{(pc, store): addresses}``) the decode does not name; ordered by address, then pc."""
     out = set()
+    oracle = lst.oracle if oracle is None else oracle
     for pc, i in lst.insns.items():
         if i.ref is None or i.mode == "imm":
             continue

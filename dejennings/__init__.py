@@ -3,15 +3,18 @@ byte classes, labels, cross references, text and ACME source that reassembles ex
 
 from .acme import RoundTripError, roundtrip, source
 from .decode import decode, insn_text
-from .descend import descend
+from .descend import descend, rom_listing
 from .linear import linear
 from .load import Image, LoadError, load, load_bytes
-from .model import Extent, Insn, Klass, Listing, Oracle, Row
+from .model import Copy, Extent, Insn, Klass, Listing, Oracle, Row
 from .render import text
+from .sections import Stage, listings, sections
+from .space import SPACES, verified_roms
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 
 __all__ = [
+    "Copy",
     "Extent",
     "Image",
     "Insn",
@@ -21,13 +24,19 @@ __all__ = [
     "Oracle",
     "RoundTripError",
     "Row",
+    "SPACES",
+    "Stage",
     "decode",
     "descend",
     "insn_text",
     "linear",
+    "listings",
     "load",
     "load_bytes",
+    "rom_listing",
     "roundtrip",
+    "sections",
     "source",
     "text",
+    "verified_roms",
 ]

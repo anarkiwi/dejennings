@@ -224,5 +224,6 @@ def build(
         resolved=resolved,
         names=names,
         fetches=dict(oracle.fetches) if oracle is not None else {},
+        oracle=oracle,
         **found,
     )
