@@ -34,8 +34,9 @@ class Stage:
     @classmethod
     def of(cls, stage, index):
         """The :class:`Stage` of a run stage given by attributes: ``pc``, ``cycle``, ``end``,
-        ``facts`` (``starts``, ``edges``, ``fetches``, ``accesses``, ``entries``) and
-        ``state`` (``ram``, ``port_data``, ``port_dir``), as awhbitahl's ``freerun.Stage``."""
+        ``facts`` (``starts``, ``edges``, ``fetches``, ``accesses``, ``entries``, a list or
+        ``{pc: kind}``) and ``state`` (``ram``, ``port_data``, ``port_dir``), as awhbitahl's
+        ``freerun.Stage``."""
         f, s = stage.facts, stage.state
         oracle = Oracle(
             executed=frozenset(int(a) for a in f.starts),
@@ -46,6 +47,11 @@ class Stage:
                 for (pc, st), at in dict(f.accesses).items()
             },
             entries=frozenset(int(a) for a in f.entries),
+            entry_kinds=(
+                {int(a): str(k) for a, k in f.entries.items()}
+                if hasattr(f.entries, "items")
+                else {}
+            ),
         )
         port = (int(s.port_data) | ~int(s.port_dir) & 7) & 0xFF
         end = getattr(stage, "end", None)
@@ -86,7 +92,8 @@ def runs(mask):
 def end_facts(stages):
     """The :class:`~dejennings.model.Oracle` of a run's end state from its ``stages``: each
     address's start, edges and accesses from the last stage that executed it, its fetched
-    values from the last stage that fetched it; the dynamic entries of every stage."""
+    values from the last stage that fetched it; every stage's dynamic entries, each kind from the
+    last stage naming it."""
     stages = [st if isinstance(st, Stage) else Stage.of(st, k) for k, st in enumerate(stages)]
     ran, fetched = {}, {}
     for k, st in enumerate(stages):
@@ -105,6 +112,7 @@ def end_facts(stages):
             if ran.get(key[0]) == k
         },
         entries=frozenset(a for st in stages for a in st.oracle.entries),
+        entry_kinds={a: k for st in stages for a, k in st.oracle.entry_kinds.items()},
     )
 
 

@@ -75,12 +75,13 @@ same call.
 
 ### Oracle
 
-`dj.Oracle(executed, edges, fetches, accesses, entries)`, every field optional: `executed`
+`dj.Oracle(executed, edges, fetches, accesses, entries, entry_kinds)`, every field optional: `executed`
 instruction starts; `edges` `(pc, next)`; `fetches` `{address: values}` the runs fetched as code
 (more than one opcode value is self-modification); `accesses` `{(pc, store): addresses}`;
-`entries` dynamic entries (interrupts). The shapes of awhbitahl's facts, as plain data. The CLI
+`entries` dynamic entries (interrupts), `entry_kinds` `{pc: kind}` naming them (`irq`, `nmi`;
+otherwise an entry is `dynamic`). The shapes of awhbitahl's facts, as plain data. The CLI
 reads it from JSON: `{"executed": [...], "edges": [[pc, next]], "fetches": {"addr": [values]},
-"accesses": [[pc, store, [addresses]]], "entries": [...]}` (`dejennings.cli.oracle_from_json`).
+"accesses": [[pc, store, [addresses]]], "entries": [...], "entry_kinds": {"pc": kind}}` (`dejennings.cli.oracle_from_json`).
 
 ### Extent
 
@@ -117,6 +118,7 @@ statically. The CLI reads a JSON list of these fields.
 | `space` | the address space listed (`c64`, `1541`, ...) |
 | `rom` | `{start: name}` executed starts that ran from ROM, left out (name `None` where vagrant-moses names none) |
 | `oracle` | the `Oracle` descent was given |
+| `notes` | `{address: [text]}` comments a front end puts on rows (`dataclasses.replace(lst, notes=...)`): on the row at that address in `text` and `source`, on its `entry` line in `info`; never bytes |
 
 Methods: `starts()` (bool mask), `primary()`, `code_bytes()` (cloudchaymber
 `instruction_bytes`, sized by fetched forms), `edges(calls=False, returns=False)`, `exits(entry)`,
@@ -203,3 +205,4 @@ raise `LoadError`, which is reported as a usage error:
 | `copies(args, img)` | a list of `Copy` the run made of `img` (default `[]`), added to `--copy`'s |
 | `stages(args, img)` | the run's stages (`Stage`s or awhbitahl `freerun.Stage`s; default `[]`): a listing per stage replaces the one listing |
 | `spaces(args, img)` | `{key: (Image, Oracle or None)}` other address spaces to list (default `{}`) |
+| `notes(args, img)` | `{address: [text]}` (default `{}`): `Listing.notes` of the image's space's listings |

@@ -44,13 +44,15 @@ def _mask(sets):
 class Oracle:
     """Run facts as plain data, every field optional: ``executed`` starts, ``edges``
     ``(pc, next)``, ``fetches`` ``{address: values fetched}``, ``accesses``
-    ``{(pc, store): addresses}`` and dynamic ``entries``; awhbitahl's shapes, never imported."""
+    ``{(pc, store): addresses}``, dynamic ``entries`` and ``entry_kinds`` ``{pc: kind}`` (``irq``,
+    ``nmi``) of them; awhbitahl's shapes, never imported."""
 
     executed: frozenset = frozenset()
     edges: frozenset = frozenset()
     fetches: Mapping = field(default_factory=dict)
     accesses: Mapping = field(default_factory=dict)
     entries: frozenset = frozenset()
+    entry_kinds: Mapping = field(default_factory=dict)
 
     def written(self):
         """bool [65536]: the bytes any access stores."""
@@ -139,6 +141,11 @@ class Insn:
         return self.mn, self.mode, self.size
 
 
+def note_text(lst, pc):
+    """``lst``'s notes at ``pc`` as single-line comment phrases."""
+    return [" ".join(str(n).split()) for n in lst.notes.get(pc, ())]
+
+
 _JSR = 0x20
 
 
@@ -189,6 +196,7 @@ class Listing:  # pylint: disable=too-many-instance-attributes
     space: str = "c64"
     rom: Mapping = field(default_factory=dict)
     oracle: Oracle | None = None
+    notes: Mapping = field(default_factory=dict)
     origins: Mapping = field(default_factory=dict)
     unplaced: tuple = ()
 

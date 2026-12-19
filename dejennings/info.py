@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from .model import Klass
+from .model import Klass, note_text
 from .xref import io_touched, xrefs
 
 __all__ = ["summary", "summary_text"]
@@ -34,6 +34,7 @@ def summary(lst, img=None, oracle=None):
         "unreachable": {"$%04X->$%04X" % s: w for s, w in sorted(lst.unreachable.items())},
         "bank_unknown": ["$%04X" % a for a in lst.bank_unknown],
         "rom": {"$%04X" % a: n for a, n in sorted(lst.rom.items())},
+        "notes": {"$%04X" % a: note_text(lst, a) for a in sorted(lst.notes)},
     }
 
 
@@ -48,7 +49,8 @@ def summary_text(s):
     for lo, hi in s["segments"]:
         out.append("segment   $%04X-$%04X  %d bytes" % (lo, hi - 1, hi - lo))
     for a, w in s["entries"].items():
-        out.append("entry     %s  %s" % (a, w))
+        note = "; ".join(s.get("notes", {}).get(a, ()))
+        out.append("entry     %s  %s" % (a, w) + ("  ; " + note if note else ""))
     b = s["bytes"]
     out.append(
         "bytes     %d: code %d, operand %d, data %d, unknown %d"

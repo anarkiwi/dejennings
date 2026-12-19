@@ -7,7 +7,7 @@ from cloudchaymber.isa import s8
 
 from .space import space
 from .decode import operand_text
-from .model import Klass
+from .model import Klass, note_text
 
 __all__ = ["Namer", "comments", "row_bytes", "text"]
 
@@ -112,6 +112,8 @@ def text(lst, *, bytes_column=True, comments_column=True):
                 notes.insert(0, lst.extents[row.extent].name or lst.extents[row.extent].kind)
         if row.pc in lst.origins and comments_column:
             notes.insert(0, "loaded at $%04X" % lst.origins[row.pc])
+        if comments_column:
+            notes += note_text(lst, row.pc)
         line = "%04X  %-8s  %-7s%s" % (row.pc, hexb, label + ":" if label else "", body)
         if not bytes_column:
             line = line[:6] + line[16:]
