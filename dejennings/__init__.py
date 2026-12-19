@@ -9,10 +9,10 @@ from .linear import linear
 from .load import Image, LoadError, load, load_bytes
 from .model import Copy, Extent, Insn, Klass, Listing, Oracle, Row
 from .render import text
-from .sections import Stage, listings, sections
+from .sections import Stage, end_facts, listings, sections
 from .space import SPACES, verified_roms
 
-__version__ = "0.3.3"
+__version__ = "0.3.4"
 
 __all__ = [
     "Copy",
@@ -31,6 +31,7 @@ __all__ = [
     "Stage",
     "decode",
     "descend",
+    "end_facts",
     "find",
     "insn_text",
     "linear",

@@ -64,6 +64,9 @@ index)` reads awhbitahl's `freerun.Stage` by attribute (`pc`, `cycle`, `end`, `f
 `edges`, `fetches`, `accesses`, `entries`, `state.ram`, `port_data`, `port_dir`) without
 importing it; `listings` takes either. `Stage.image(base=None, written=None)` is its `Image`.
 
+`dj.end_facts(stages)`: the `Oracle` of the run's end state, for one listing of the memory the
+run ended with (`descend(end_image, oracle=dj.end_facts(stages))`; docs/rules.md, *Stages*).
+
 `dj.sections(lsts, render=text)`: each listing rendered under `; ==== KEY (SPACE) ====` (none
 for a single listing); `render=dj.source` gives one ACME source per section.
 

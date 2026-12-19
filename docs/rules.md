@@ -79,6 +79,10 @@ How dejennings decides what is code, what it is called and how it is written out
 - A stage's spans are the image's segments and the bytes earlier stages wrote (all 64 KiB
   without an image); its cut PC is an entry (`stage`, label `STAGE`) under the stage's `$01`.
   Stage 0 keeps the image's entries and extents.
+- The end state is one listing of the memory the run ended with: each address is decoded with
+  the facts of the last stage that executed it (its fetched values from the last stage that
+  fetched it), so an earlier generation's forms at that address are left out; every stage's
+  executed starts stay code.
 
 ## Overlapping starts
 
