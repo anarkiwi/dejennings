@@ -305,3 +305,51 @@ start   lda #$60
 
     code, _, err = _cli(capsys, ["dis", p], Broken())
     assert code == 1 and "no run" in err
+
+
+def test_end_facts_decode_each_address_as_its_last_stage_ran_it(asm):
+    img, _ = asm("""
+* = $0801
+start   tsx
+        lda #$78
+        sta $0801
+        jmp $0801
+""")
+    img.entry(0x0801, "entry")
+    first = img.mem.copy()
+    second = first.copy()
+    second[0x0801] = 0x78
+    code = [0x0801, 0x0802, 0x0804, 0x0807]
+    stages = [
+        _stage(0x0801, 0, first, code, writes=[0x0801], end=20),
+        _stage(0x0801, 20, second, code, writes=[0x0801]),
+    ]
+    stages[1].facts.entries = {0x0900}
+    end = img
+    end.mem[:] = second
+    whole = dj.Oracle(
+        executed=frozenset(code),
+        edges=frozenset(zip(code, code[1:])),
+        fetches={0x0801: frozenset({0xBA, 0x78}), 0x0802: frozenset({0xA9})},
+    )
+    assert "forms $78,$BA" in dj.text(dj.descend(end, oracle=whole))
+    facts = dj.end_facts(stages)
+    assert facts.fetches[0x0801] == frozenset({0x78}) and facts.executed == frozenset(code)
+    assert facts.edges == frozenset(zip(code, code[1:])) and facts.entries == {0x0900}
+    assert facts.accesses == {(0x0801, True): frozenset({0x0801})}
+    assert facts == dj.end_facts([dj.Stage.of(s, k) for k, s in enumerate(stages)])
+    lst = dj.descend(end, oracle=facts)
+    row = next(r for r in dj.text(lst).splitlines() if r.startswith("0801"))
+    assert row.startswith("0801  78") and "SEI" in row and "forms" not in row
+    dj.roundtrip(lst)
+
+
+def test_end_facts_keep_earlier_stages_code_and_drop_its_stale_edges():
+    mem = np.zeros(0x10000, np.uint8)
+    a = dj.Stage(
+        0, mem, dj.Oracle(executed=frozenset({1, 2}), edges=frozenset({(1, 2), (2, 9)})), 1
+    )
+    b = dj.Stage(1, mem, dj.Oracle(executed=frozenset({2, 3}), edges=frozenset({(2, 3)})), 2)
+    facts = dj.end_facts([a, b])
+    assert facts.executed == {1, 2, 3} and facts.edges == {(1, 2), (2, 3)}
+    assert dj.end_facts([]) == dj.Oracle()

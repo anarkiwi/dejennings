@@ -13,7 +13,7 @@ from .load import Image
 from .model import Oracle
 from .render import text
 
-__all__ = ["Stage", "listings", "runs", "sections"]
+__all__ = ["Stage", "end_facts", "listings", "runs", "sections"]
 
 
 @dataclass(frozen=True)
@@ -81,6 +81,31 @@ def runs(mask):
     """The ``[lo, hi)`` runs of the true bytes of ``mask`` (bool [65536])."""
     step = np.diff(np.concatenate(([0], np.asarray(mask, np.int8), [0])))
     return list(zip(np.flatnonzero(step == 1).tolist(), np.flatnonzero(step == -1).tolist()))
+
+
+def end_facts(stages):
+    """The :class:`~dejennings.model.Oracle` of a run's end state from its ``stages``: each
+    address's start, edges and accesses from the last stage that executed it, its fetched
+    values from the last stage that fetched it; the dynamic entries of every stage."""
+    stages = [st if isinstance(st, Stage) else Stage.of(st, k) for k, st in enumerate(stages)]
+    ran, fetched = {}, {}
+    for k, st in enumerate(stages):
+        ran.update(dict.fromkeys(st.oracle.executed, k))
+        fetched.update(dict.fromkeys(st.oracle.fetches, k))
+    return Oracle(
+        executed=frozenset(ran),
+        edges=frozenset(
+            e for k, st in enumerate(stages) for e in st.oracle.edges if ran.get(e[0]) == k
+        ),
+        fetches={a: stages[k].oracle.fetches[a] for a, k in sorted(fetched.items())},
+        accesses={
+            key: at
+            for k, st in enumerate(stages)
+            for key, at in st.oracle.accesses.items()
+            if ran.get(key[0]) == k
+        },
+        entries=frozenset(a for st in stages for a in st.oracle.entries),
+    )
 
 
 def listings(img, *, oracle=None, stages=(), roms=None, spaces=None, progress=False, **kw):
