@@ -516,7 +516,10 @@ def descend(
         roots.update({a & 0xFFFF: w for a, w in entries.items()})
     else:
         roots.update({a & 0xFFFF: "entry" for a in entries})
-    roots.update({a & 0xFFFF: "dynamic" for a in oracle.entries if a & 0xFFFF not in roots})
+    for a in oracle.entries:
+        kind = oracle.entry_kinds.get(a)
+        if a & 0xFFFF not in roots or kind and roots[a & 0xFFFF] == "stage":
+            roots[a & 0xFFFF] = kind or "dynamic"
     for e in extents:
         for p in e.pointers(m):
             roots.setdefault(p, "table")

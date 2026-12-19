@@ -10,6 +10,7 @@ from jennings.acme import Acme
 
 from .decode import operand_text
 from .labels import IDENT
+from .model import note_text
 from .render import Namer, _ascii, _plain, branch_wraps, comments
 
 __all__ = ["RoundTripError", "roundtrip", "source"]
@@ -72,7 +73,7 @@ def source(lst, *, cpu="6510", notes=True):
         if row.kind == "insn":
             i = lst.insns[row.pc]
             got = _insn(i, namer(i))
-            extra = comments(lst, i) if notes else []
+            extra = comments(lst, i) + note_text(lst, row.pc) if notes else []
             if got is None:
                 got, extra = _bytes(lst.mem, row.pc, row.n), [_plain(i)] + extra
             body.append(_INDENT + got + ("  ; " + "; ".join(extra) if extra else ""))
@@ -81,7 +82,10 @@ def source(lst, *, cpu="6510", notes=True):
         asc = _ascii(data) if notes else ""
         if row.kind == "cut" and notes:
             asc = _plain(lst.insns[row.pc])
-        body.append(_INDENT + _bytes(lst.mem, row.pc, row.n) + ("  ; " + asc if asc else ""))
+        extra = ([asc] if asc else []) + (note_text(lst, row.pc) if notes else [])
+        body.append(
+            _INDENT + _bytes(lst.mem, row.pc, row.n) + ("  ; " + "; ".join(extra) if extra else "")
+        )
     body += ["}"] if block else []
     defs = {}
     for a, name in lst.labels.items():

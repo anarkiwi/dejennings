@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+from dataclasses import replace
 import json
 import re
 import sys
@@ -29,8 +30,8 @@ class CliError(Exception):
 class FrontEnd:
     """A front end's hooks into :func:`main` (docs/api.md, *CLI*). Subclass it and override
     any of: :meth:`options` adds the front end's options to every command (and its help),
-    :meth:`load` gives IMAGE's ``Image``, :meth:`facts` gives the run facts and extents, and
-    :meth:`copies` gives the blocks the run copied.
+    :meth:`load` gives IMAGE's ``Image``, :meth:`facts` gives the run facts and extents,
+    :meth:`copies` the blocks the run copied and :meth:`notes` comments on rows.
     Each may raise :class:`~dejennings.load.LoadError`, reported as a usage error."""
 
     #: The heading of the front end's options in each command's help.
@@ -61,6 +62,12 @@ class FrontEnd:
 
     def spaces(self, args, img):
         """``{key: (Image, Oracle or None)}`` of other address spaces to list (a drive's)."""
+        del args, img
+        return {}
+
+    def notes(self, args, img):
+        """``{address: [comment text]}`` put on each listing's row at that address (and an
+        entry's ``info`` line); comments only, the bytes are unchanged."""
         del args, img
         return {}
 
@@ -118,7 +125,8 @@ def oracle_from_json(data):
         edges=frozenset(tuple(e) for e in data.get("edges", ())),
         fetches={int(a): frozenset(v) for a, v in data.get("fetches", {}).items()},
         accesses={(pc, bool(st)): frozenset(at) for pc, st, at in data.get("accesses", ())},
-        entries=frozenset(data.get("entries", ())),
+        entries=frozenset(int(a) for a in data.get("entries", ())),
+        entry_kinds={int(a): k for a, k in data.get("entry_kinds", {}).items()},
     )
 
 
@@ -157,6 +165,7 @@ def _context(args, loader, front):
         given, more = front.facts(args, img)
         args.copies = [_copy(c) for c in args.copy] + list(front.copies(args, img))
         args.stages, args.spaces = list(front.stages(args, img)), dict(front.spaces(args, img))
+        args.notes = {int(a) & 0xFFFF: list(t) for a, t in dict(front.notes(args, img)).items()}
     except LoadError as e:
         raise CliError(str(e)) from e
     if given is not None and oracle is not None:
@@ -176,9 +185,10 @@ def _roms(args, spaces):
 def _listings(args, img, names, oracle, extents):
     """``{key: Listing}`` of the command's image, stages, other spaces and ROM code."""
     if getattr(args, "linear", False):
-        return {img.space: linear(img, extents=extents, names=names)}
+        lst = linear(img, extents=extents, names=names)
+        return {img.space: replace(lst, notes=args.notes) if args.notes else lst}
     spaces = {img.space} | {other.space for other, _ in args.spaces.values()}
-    return listings(
+    got = listings(
         img,
         oracle=oracle,
         stages=args.stages,
@@ -192,6 +202,9 @@ def _listings(args, img, names, oracle, extents):
         progress=sys.stderr.isatty(),
         copies=args.copies,
     )
+    if not args.notes:
+        return got
+    return {k: replace(v, notes=args.notes) if v.space == img.space else v for k, v in got.items()}
 
 
 def _heading(lsts, key):
