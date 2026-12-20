@@ -4,10 +4,9 @@ labels addresses a listing references."""
 from __future__ import annotations
 
 import re
-from pathlib import Path
 from typing import Callable
 
-from jennings.image import read_labels
+from .debug_symbols import read_names
 
 __all__ = ["IDENT", "Labeler", "default_labeler", "read_symbols", "symbol_names"]
 
@@ -34,12 +33,8 @@ def default_labeler(addr, why):
 
 
 def read_symbols(source):
-    """``{address: name}`` of a symbol file (path or text) in ACME list, ld65 ``-Ln`` or
-    ``name = $value`` form; the first name of an address wins."""
-    text = source
-    if isinstance(source, Path) or "\n" not in str(source) and Path(str(source)).exists():
-        text = Path(source).read_text(encoding="latin-1")
-    return symbol_names(read_labels(text))
+    """Read assembler symbols or debug labels, keeping the first identifier per address."""
+    return symbol_names(read_names(source))
 
 
 def symbol_names(symbols):

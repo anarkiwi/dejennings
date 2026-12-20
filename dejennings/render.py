@@ -90,7 +90,12 @@ def _data_text(lst, row):
 
 def text(lst, *, bytes_column=True, comments_column=True):
     """The listing as ``ADDR  BYTES  LABEL: TEXT  ; comments`` rows (jennings' format)."""
-    namer, out = Namer(lst), []
+    return "".join(line + "\n" for _, line in lines(lst, bytes_column, comments_column))
+
+
+def lines(lst, bytes_column=True, comments_column=True):
+    """Yield each row with its formatted text."""
+    namer = Namer(lst)
     for row in lst.rows:
         label = lst.labels.get(row.pc, "")
         hexb = row_bytes(lst.mem, row.pc, row.n) if bytes_column else ""
@@ -117,8 +122,7 @@ def text(lst, *, bytes_column=True, comments_column=True):
         line = "%04X  %-8s  %-7s%s" % (row.pc, hexb, label + ":" if label else "", body)
         if not bytes_column:
             line = line[:6] + line[16:]
-        out.append(line.rstrip() + ("  ; " + "; ".join(notes) if notes else ""))
-    return "\n".join(out) + ("\n" if out else "")
+        yield row, line.rstrip() + ("  ; " + "; ".join(notes) if notes else "")
 
 
 def branch_wraps(insn):

@@ -8,6 +8,7 @@ import json
 import re
 import sys
 
+from . import browse
 from .acme import roundtrip, source
 from .patterns import Pattern, find
 from .info import summary, summary_text
@@ -46,6 +47,11 @@ class FrontEnd:
         holds every option, the front end's included."""
         del args
         return loader(path, base, kind)
+
+    def names(self, args, img):
+        """Address names supplied by the front end before --labels and -D."""
+        del args, img
+        return {}
 
     def facts(self, args, img):
         """``(oracle, extents)`` of ``img`` once ``--overlay`` and ``--entry`` are in place:
@@ -152,10 +158,10 @@ def _context(args, loader, front):
             path, _, at = spec.rpartition("@")
             with open(path, "rb") as f:
                 img.place(_addr(at), f.read())
-        names = {}
+        names = dict(front.names(args, img))
         for path in args.labels:
             names.update(read_symbols(path))
-    except (OSError, LoadError) as e:
+    except (OSError, ValueError) as e:
         raise CliError(str(e)) from e
     for d in args.define:
         name, eq, value = d.partition("=")
@@ -222,6 +228,17 @@ def _heading(lsts, key):
 
 def cmd_dis(args, img, names, oracle, extents):
     lsts = _listings(args, img, names, oracle, extents)
+    if args.html or args.dot:
+        if args.source or args.check or args.ranges or args.html and args.dot:
+            raise CliError("choose --html or --dot alone for a complete listing")
+        lines = (
+            browse.html(lsts, show_bytes=not args.no_bytes)
+            if args.html
+            else browse.dot(lsts, args.dot == "calls")
+        )
+        for line in lines:
+            print(line)
+        return
     if args.source:
         for lst in lsts.values():
             if args.check:
@@ -343,6 +360,11 @@ _COMMANDS = {
             _RANGES,
             (("-n", "--count"), {"type": int, "default": 64, "help": "bytes for a bare LO"}),
             (("--no-bytes",), {"action": "store_true"}),
+            (("--html",), {"action": "store_true", "help": "self-contained linked listing"}),
+            (
+                ("--dot",),
+                {"choices": ("cfg", "calls"), "help": "Graphviz control flow or call graph"},
+            ),
             (("--source",), {"action": "store_true", "help": "emit ACME source"}),
             (("--check",), {"action": "store_true", "help": "with --source: prove round trip"}),
         ]
