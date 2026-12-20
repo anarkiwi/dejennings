@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "dejennings"
-version = "0.4.0"
+version = "0.5.0"
 description = "A smart 6502/6510 disassembler for the C64: linear sweep and recursive descent from entries and run facts, byte classes, banking, labels, cross references, text and ACME source that reassembles byte-identically."
 readme = "README.md"
 requires-python = ">=3.12"

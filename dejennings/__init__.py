@@ -12,7 +12,7 @@ from .render import text
 from .sections import Stage, end_facts, listings, sections
 from .space import SPACES, verified_roms
 
-__version__ = "0.4.0"
+__version__ = "0.5.0"
 
 __all__ = [
     "Copy",
