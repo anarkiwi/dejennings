@@ -68,7 +68,7 @@ class Stage:
 
     def image(self, base=None, written=None):
         """The stage's :class:`~dejennings.load.Image`: ``mem`` over ``base``'s segments (all
-        the address space without one) and the ``written`` bytes, the cut's ``pc`` an entry ``stage``;
+        memory without one) and the ``written`` bytes, the cut's ``pc`` an entry ``stage``;
         stage 0 keeps ``base``'s entries and extents."""
         loaded = base.loaded() if base is not None and base.segments else np.ones(0x10000, bool)
         if written is not None:
