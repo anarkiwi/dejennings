@@ -236,3 +236,32 @@ A front end can supply `section_notes(args, img)`, keyed by listing name.
 Each value replaces the default notes for that section, including an empty
 mapping for a section with no annotations. `Stage.extents` holds the tuple
 of data extents specific to that memory generation.
+
+### Navigable listings
+
+```sh
+dejennings dis demo.prg --entry start --labels demo.dbg --html > demo.html
+dejennings dis demo.prg --entry start --labels demo.dbg --dot cfg > flow.dot
+dejennings dis demo.prg --entry start --labels demo.dbg --dot calls > calls.dot
+dot -Tsvg calls.dot -o calls.svg
+```
+
+HTML contains the complete listing, an index of labels, outgoing references
+and their callers, readers and writers. Follow links with the browser's Back
+button returning to the previous site. A reference into the middle of a row
+lands on the containing row. Each stage or bank has its own address index.
+Run facts identify executed instructions, observed accesses and transfers.
+No server, script or external assets are needed.
+
+The instruction graph includes call targets and continuations. The call
+graph follows intraprocedural successors from each entry and JSR target.
+Edges carry the call site address. Shared code can belong to multiple
+callers. Neither graph follows branch sides proven unreachable. Green edges
+have execution evidence. Use `--facts` to supply an oracle.
+
+`--labels` accepts Kick Assembler debug dumps, `.label` exports and ld65
+`--dbgfile` output. ld65 scope names prefix nested labels with underscores.
+Debug names with conflicting addresses and addresses outside the CPU space
+are omitted. `dejennings.debug_symbols.read_names` retains aliases. A listing
+uses the first valid identifier per address. The `FrontEnd.names(args, img)`
+hook supplies default address names before `--labels` and `-D`.
