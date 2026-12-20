@@ -97,3 +97,34 @@ def test_front_end_notes_reach_dis_info_and_linear(asm, capsys, tmp_path):
     assert main(["info", str(p), "--json"], front=Front()) == 0
     assert json.loads(capsys.readouterr().out)["notes"]["$%04X" % h] == ["beam 48:7"]
     assert main(["dis", str(p)]) == 0 and "beam" not in capsys.readouterr().out
+
+
+def test_section_notes_override_shared_addresses(asm, capsys, tmp_path):
+    img, sym = _program(asm)
+    pc = sym["start"]
+
+    class Front(FrontEnd):
+        def notes(self, args, img):
+            return {pc: ["first bank"]}
+
+        def spaces(self, args, img):
+            return {"second": (img, None)}
+
+        def section_notes(self, args, img):
+            return {"second": {pc: ["second bank"]}}
+
+    p = tmp_path / "bank.prg"
+    p.write_bytes(prg_bytes(img))
+    assert main(["dis", str(p), "--entry", "$0801"], front=Front()) == 0
+    left, right = capsys.readouterr().out.split("; ==== second")
+    assert "first bank" in left and "second bank" not in left
+    assert "second bank" in right and "first bank" not in right
+
+
+def test_stage_extents_are_local(asm):
+    img, sym = _program(asm)
+    pc = sym["start"]
+    stage = dj.Stage.of(_stage(pc, img.mem, [pc], {}), 0)
+    data = dj.Extent(pc + 2, pc + 5)
+    assert replace(stage, extents=(data,)).image(img).extents == [data]
+    assert not stage.image(img).extents

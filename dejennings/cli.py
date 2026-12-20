@@ -71,6 +71,11 @@ class FrontEnd:
         del args, img
         return {}
 
+    def section_notes(self, args, img):
+        """Per-listing overrides of notes, keyed as in listings()."""
+        del args, img
+        return {}
+
     def copies(self, args, img):
         """A list of :class:`~dejennings.model.Copy` the run made of ``img``, added to those
         of ``--copy``."""
@@ -165,6 +170,7 @@ def _context(args, loader, front):
         given, more = front.facts(args, img)
         args.copies = [_copy(c) for c in args.copy] + list(front.copies(args, img))
         args.stages, args.spaces = list(front.stages(args, img)), dict(front.spaces(args, img))
+        args.section_notes = dict(front.section_notes(args, img))
         args.notes = {int(a) & 0xFFFF: list(t) for a, t in dict(front.notes(args, img)).items()}
     except LoadError as e:
         raise CliError(str(e)) from e
@@ -202,9 +208,12 @@ def _listings(args, img, names, oracle, extents):
         progress=sys.stderr.isatty(),
         copies=args.copies,
     )
-    if not args.notes:
-        return got
-    return {k: replace(v, notes=args.notes) if v.space == img.space else v for k, v in got.items()}
+    for key, listing in got.items():
+        default = args.notes if listing.space == img.space else {}
+        notes = args.section_notes.get(key, default)
+        if notes:
+            got[key] = replace(listing, notes=notes)
+    return got
 
 
 def _heading(lsts, key):

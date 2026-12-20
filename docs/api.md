@@ -206,3 +206,16 @@ raise `LoadError`, which is reported as a usage error:
 | `stages(args, img)` | the run's stages (`Stage`s or awhbitahl `freerun.Stage`s; default `[]`): a listing per stage replaces the one listing |
 | `spaces(args, img)` | `{key: (Image, Oracle or None)}` other address spaces to list (default `{}`) |
 | `notes(args, img)` | `{address: [text]}` (default `{}`): `Listing.notes` of the image's space's listings |
+
+## Call continuations and section metadata
+
+Recursive descent follows a modified return site for straight-line callees that
+pull the low byte of the JSR frame, adjust it with known carry and decimal mode
+and push it back before RTS. Pulling both bytes and jumping directly removes
+the continuation. Unknown operations retain normal fallthrough. Independent
+entries and executed starts still seed descent into inline bytes.
+
+A front end can supply `section_notes(args, img)`, keyed by listing name.
+Each value replaces the default notes for that section, including an empty
+mapping for a section with no annotations. `Stage.extents` holds the tuple
+of data extents specific to that memory generation.
