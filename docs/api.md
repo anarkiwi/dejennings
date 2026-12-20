@@ -209,11 +209,19 @@ raise `LoadError`, which is reported as a usage error:
 
 ## Call continuations and section metadata
 
-Recursive descent follows a modified return site for straight-line callees that
-pull the low byte of the JSR frame, adjust it with known carry and decimal mode
-and push it back before RTS. Pulling both bytes and jumping directly removes
-the continuation. Unknown operations retain normal fallthrough. Independent
-entries and executed starts still seed descent into inline bytes.
+For a callee editing a JSR frame, descent uses cloudchaymber's value-set step
+with the call's two return bytes and unknown register and flag inputs. A loop
+can scan a terminator, count down a length, or carry the pointer across a page.
+An RTS resumes at the restored word plus one. When both bytes have been
+consumed, a direct jump removes the continuation and a jump through a proven
+zero-page pointer supplies its own destination.
+
+The proof accepts private zero-page temporaries, PLA and PHA on the two return
+slots, and a contiguous prefix of visible immutable inline bytes. It requires a
+single successor at every step. Unknown branches, repeated states, stack
+underflow, explicit stack-pointer operations, nested calls and mutable input
+retain ordinary fallthrough. Independent entries and executed starts still
+seed descent into inline bytes.
 
 A front end can supply `section_notes(args, img)`, keyed by listing name.
 Each value replaces the default notes for that section, including an empty

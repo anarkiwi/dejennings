@@ -62,3 +62,138 @@ proc  {body}
 """)
     img.entry(s["start"], "entry")
     assert s["next"] in dj.descend(img).insns
+
+
+SCAN = """
+take pla
+     sta $fb
+     pla
+     sta $fc
+     ldy #0
+read inc $fb
+     bne fetch
+     inc $fc
+fetch lda ($fb),y
+     bne read
+"""
+
+RESTORE = """
+     lda $fc
+     pha
+     lda $fb
+     pha
+done rts
+"""
+
+TRANSFER = """
+     inc $fb
+     bne done
+     inc $fc
+done jmp ($fb)
+"""
+
+
+@pytest.mark.parametrize("suffix", [RESTORE, TRANSFER])
+def test_each_inline_string_has_its_own_continuation(asm, suffix):
+    img, s = asm("""
+*=$20fb
+start jsr take
+first !byte $ea,$ea,$ea,0
+second jsr take
+empty !byte 0
+resume rts
+""" + SCAN + suffix)
+    img.entry(s["start"], "entry")
+    lst = dj.descend(img)
+    assert not set(range(s["first"], s["second"])) & set(lst.insns)
+    assert s["empty"] not in lst.insns
+    assert {s["second"], s["resume"]} <= set(lst.insns)
+    assert {(s["done"], s["second"]), (s["done"], s["resume"])} <= lst.edges(returns=True)
+    dj.roundtrip(lst)
+
+
+def test_length_byte_controls_the_number_of_skipped_bytes(asm):
+    img, s = asm("""
+*=$4000
+start jsr take
+payload !byte 3,$ea,$ea,$ea
+resume rts
+take pla
+     sta $fb
+     pla
+     sta $fc
+     ldy #1
+     lda ($fb),y
+     tax
+skip inc $fb
+     dex
+     bpl skip
+""" + RESTORE)
+    img.entry(s["start"], "entry")
+    lst = dj.descend(img)
+    assert s["resume"] in lst.insns and s["payload"] not in lst.insns
+    dj.roundtrip(lst)
+
+
+@pytest.mark.parametrize(
+    "case", ["indexed", "written", "branch", "loop", "unknown", "mixed", "port", "stack", "sp"]
+)
+def test_inconclusive_scans_retain_the_normal_site(asm, case):
+    scan = SCAN
+    if case in ("branch", "loop", "unknown", "port", "stack", "sp"):
+        probe = {
+            "branch": "bcs read",
+            "loop": "bne fetch",
+            "unknown": "lda $15",
+            "port": "sta $01",
+            "stack": "lda $01fe",
+            "sp": "tsx",
+        }[case]
+        scan = scan.replace("fetch lda", f"fetch {probe}\n     lda")
+    prefix = "sta payload,x" if case == "indexed" else "nop"
+    img, s = asm(f"""
+*=$2000
+start {prefix}
+      jsr take
+payload !byte $ea,0
+resume rts
+""" + scan + RESTORE)
+    img.entry(s["start"], "entry")
+    writes = {(s["start"], True): {s["payload"]}} if case == "written" else {}
+    forms = {s["fetch"]: {0xB1, 0xB2}} if case == "mixed" else {}
+    lst = dj.descend(img, oracle=dj.Oracle(accesses=writes, fetches=forms))
+    assert s["payload"] in lst.insns
+    dj.roundtrip(lst)
+
+
+def test_indexed_scan_with_an_independent_start_and_a_declared_table(asm):
+    img, s = asm("""
+*=$3000
+start jsr take
+payload !byte $ea,$ea,0
+resume rts
+take ldy #0
+     pla
+     sta $fb
+     pla
+     sta $fc
+scan iny
+     lda ($fb),y
+     bne scan
+     tya
+     cld
+     clc
+     adc $fb
+     sta $fb
+     bcc finish
+     inc $fc
+finish nop
+""" + RESTORE)
+    img.entry(s["start"], "entry")
+    lst = dj.descend(img, extents=[dj.Extent(s["payload"], s["resume"])])
+    assert (s["done"], s["resume"]) in lst.edges(returns=True)
+    dj.roundtrip(lst)
+    img.entry(s["payload"] + 1, "entry")
+    more = dj.descend(img)
+    assert s["payload"] + 1 in more.insns and s["payload"] not in more.insns
+    dj.roundtrip(more)

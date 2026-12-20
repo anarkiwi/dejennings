@@ -35,6 +35,7 @@ _ALL_BITS = 0xFF
 class _State:  # pylint: disable=too-many-instance-attributes
     m: np.ndarray
     inside: np.ndarray
+    constants: np.ndarray
     executed: frozenset
     fetches: dict
     written: np.ndarray
@@ -47,6 +48,7 @@ class _State:  # pylint: disable=too-many-instance-attributes
     external: dict = field(default_factory=dict)
     unknown: set = field(default_factory=set)
     rom: frozenset = frozenset()
+    transfers: dict = field(default_factory=dict)
 
 
 def _forms(st, pc):
@@ -208,7 +210,11 @@ def _resolve(st, oracle, roots, image, resolve, resolvers, extents_cells):
         owned_oracle[(pc + np.arange(int(LEN[st.m[pc]]))) & 0xFFFF] = True
     firsts = set()
     while True:
-        todo = [t for t in _computed(st.insns, st) if t not in done]
+        todo = [
+            t
+            for t in _computed(st.insns, st)
+            if t not in done or st.transfers.get(t, set()) - resolved.get(t, set())
+        ]
         if not todo:
             break
         owned = np.zeros(0x10000, bool)
@@ -243,10 +249,11 @@ def _resolve(st, oracle, roots, image, resolve, resolvers, extents_cells):
                     }
                     table = {g for g in cand if g in ran or not _mid_insn(st, g, cand)}
             facts |= {(t, q) for q in ran - table}
-            found = ran | table
+            found = ran | table | st.transfers.get(t, set())
             if not found and (plan or st.m[t] not in (_RTS, _RTI)):
                 unresolved.add(t)
             if found:
+                unresolved.discard(t)
                 resolved.setdefault(t, set()).update(found)
                 _walk(st, [(g, st.bank.get(t, _ALL_BITS)) for g in sorted(found)])
     for r in resolvers:
@@ -540,6 +547,7 @@ def descend(
         st = _State(
             m,
             _inside(loaded, inside, extents),
+            image,
             executed,
             dict(oracle.fetches),
             written.copy(),
@@ -554,15 +562,17 @@ def descend(
         _walk(st, seeds, progress_bar)
         more_written = _static_written(st.insns) & ~st.written
         st.written |= more_written
-        if (
-            any(_patched(st, i) for i in st.insns.values())
-            or more_written.any()
-            and any(
-                i.op == _JSR and [t for _, t in i.succ] != [(i.pc + 3) & 0xFFFF]
-                for i in st.insns.values()
-            )
+        edited = any(
+            i.op == _JSR and [t for _, t in i.succ] != [(i.pc + 3) & 0xFFFF]
+            for i in st.insns.values()
+        )
+        if edited:
+            st.constants = image & ~_static_written(st.insns, indexed=True)
+        if any(_patched(st, i) for i in st.insns.values()) or (
+            edited and not np.array_equal(st.constants, image)
         ):
             st.insns.clear()
+            st.transfers.clear()
             st.bank.clear()
             st.external.clear()
             _walk(st, seeds, progress_bar)
