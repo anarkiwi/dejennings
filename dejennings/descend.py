@@ -6,7 +6,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 import numpy as np
-from cloudchaymber.flow.graph import LEN, return_edges
+from cloudchaymber.flow.graph import LEN
 from cloudchaymber.frontier import unreachable
 from cloudchaymber.isa import ILLEGAL_OPCODES, is_rmw, is_store
 from cloudchaymber.vsa import FALLTHRU, TAKEN, bits
@@ -17,6 +17,7 @@ from . import c64
 from .build import build
 from .copies import run_view
 from .decode import as_image, decode
+from .inline import continuation, returns
 from .load import Image
 from .model import Klass, Oracle, flow_edges
 from .space import space as space_of
@@ -115,6 +116,8 @@ def _walk(st, roots, progress=None):
                 st.external.setdefault(pc, "unloaded")
                 continue
         i = _decode(st, pc)
+        if i.op == _JSR and not _patched(st, i):
+            i = continuation(st, i, lambda p, bank=mask: _where(st.sp, p, bank) == "ram")
         st.insns[pc] = i
         st.bank[pc] = st.bank.get(pc, 0) | mask
         if progress is not None:
@@ -290,14 +293,14 @@ def _banks(st, entries_ports, resolved, values):
     calls = {}
     for pc, i in insns.items():
         if i.op == _JSR and i.target is not None:
-            calls.setdefault(i.target, set()).add((pc + 3) & 0xFFFF)
+            calls.setdefault(i.target, set()).update(t for _, t in i.succ)
     succ = {pc: [t for k, t in i.succ if not (i.op == _JSR and k == 0)] for pc, i in insns.items()}
     for pc, i in insns.items():
         if i.op == _JSR and i.target is not None:
             succ[pc] = [i.target]
     for t, targets in resolved.items():
         succ.setdefault(t, []).extend(targets)
-    for rts, sites in return_edges(st.m, succ, calls).items():
+    for rts, sites in returns(st.m, insns, succ, calls).items():
         succ.setdefault(rts, []).extend(sites)
     bank = {pc: 0 for pc in insns}
     todo = []
@@ -551,7 +554,14 @@ def descend(
         _walk(st, seeds, progress_bar)
         more_written = _static_written(st.insns) & ~st.written
         st.written |= more_written
-        if any(_patched(st, i) for i in st.insns.values()):
+        if (
+            any(_patched(st, i) for i in st.insns.values())
+            or more_written.any()
+            and any(
+                i.op == _JSR and [t for _, t in i.succ] != [(i.pc + 3) & 0xFFFF]
+                for i in st.insns.values()
+            )
+        ):
             st.insns.clear()
             st.bank.clear()
             st.external.clear()

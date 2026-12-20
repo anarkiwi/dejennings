@@ -30,6 +30,7 @@ class Stage:
     cycle: int = 0
     end: int | None = None
     port: int = DEFAULT_PORT
+    extents: tuple = ()
 
     @classmethod
     def of(cls, stage, index):
@@ -67,7 +68,7 @@ class Stage:
 
     def image(self, base=None, written=None):
         """The stage's :class:`~dejennings.load.Image`: ``mem`` over ``base``'s segments (all
-        64 KiB without one) and the ``written`` bytes, the cut's ``pc`` an entry ``stage``;
+        the address space without one) and the ``written`` bytes, the cut's ``pc`` an entry ``stage``;
         stage 0 keeps ``base``'s entries and extents."""
         loaded = base.loaded() if base is not None and base.segments else np.ones(0x10000, bool)
         if written is not None:
@@ -78,6 +79,7 @@ class Stage:
             if self.index == 0:
                 img.entries, img.ports = dict(base.entries), dict(base.ports)
                 img.extents, img.header = list(base.extents), dict(base.header)
+        img.extents.extend(self.extents)
         img.entry(self.pc, "stage", self.port)
         img.header.update(stage=self.index, cycle=self.cycle, end=self.end)
         return img

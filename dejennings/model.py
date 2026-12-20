@@ -8,7 +8,8 @@ from enum import IntFlag
 from typing import Mapping
 
 import numpy as np
-from cloudchaymber.flow.graph import return_edges
+
+from .inline import returns as routine_returns
 
 __all__ = ["Copy", "Extent", "Insn", "Klass", "Listing", "Oracle", "Row", "flow_edges"]
 
@@ -229,14 +230,14 @@ class Listing:  # pylint: disable=too-many-instance-attributes
         if returns:
             sites = {}
             for pc, t in jsrs.items():
-                sites.setdefault(t, set()).add((pc + 3) & 0xFFFF)
-            rets = return_edges(self.mem, self._routine_succ(), sites)
+                sites.setdefault(t, set()).update(q for _, q in self.insns[pc].succ)
+            rets = routine_returns(self.mem, self.insns, self._routine_succ(), sites)
             out |= {(r, s) for r, ss in rets.items() for s in ss}
         return out
 
     def exits(self, entry):
         """The sorted ``RTS`` pcs reached from ``entry`` without entering a callee."""
-        return sorted(return_edges(self.mem, self._routine_succ(), {entry: {entry}}))
+        return sorted(routine_returns(self.mem, self.insns, self._routine_succ(), {entry: {entry}}))
 
     def _routine_succ(self):
         succ = {pc: [t for _, t in i.succ] for pc, i in self.insns.items()}
