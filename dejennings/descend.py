@@ -17,6 +17,7 @@ from . import c64
 from .build import build
 from .copies import run_view
 from .decode import as_image, decode
+from .indirect import pointer
 from .inline import continuation, returns
 from .load import Image
 from .model import Klass, Oracle, flow_edges
@@ -49,6 +50,8 @@ class _State:  # pylint: disable=too-many-instance-attributes
     unknown: set = field(default_factory=set)
     rom: frozenset = frozenset()
     transfers: dict = field(default_factory=dict)
+    rom_bytes: np.ndarray | None = None
+    loaded: np.ndarray | None = None
 
 
 def _forms(st, pc):
@@ -238,8 +241,11 @@ def _resolve(st, oracle, roots, image, resolve, resolvers, extents_cells):
             ran = {q for q in edges.get(t, ()) if not _is_return(st.m, t, q)}
             table, plan = set(), None
             if tables is not None:
-                plan = tables.plan(t)
-                if plan or st.m[t] not in (_RTS, _RTI):
+                direct, mapped = pointer(st, tables, t) if st.m[t] == _JMP_IND else (None, False)
+                plan = [] if mapped else tables.plan(t)
+                if direct and (mapped or not plan):
+                    table = direct
+                elif not mapped and (plan or st.m[t] not in (_RTS, _RTI)):
                     got, cells = tables.targets(plan)
                     extents_cells[np.asarray(cells, np.int64)] = True
                     cand = {
@@ -556,6 +562,8 @@ def descend(
             set(pruned),
             known,
             rom=frozenset(in_rom),
+            rom_bytes=_rom_bytes(roms),
+            loaded=loaded,
         )
         seeds = [(a, 1 << (port_of.get(a, c64.DEFAULT_PORT) & 7)) for a in sorted(roots)]
         seeds += [(a, _ALL_BITS) for a in sorted(executed)]

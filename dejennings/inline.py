@@ -22,12 +22,12 @@ def _one(mask):
 
 
 class _Frame(Memory):
-    """Private zero-page scratch and two logical stack slots, plus a read-only payload."""
+    """Private zero-page scratch, a logical stack and per-call read-only payloads."""
 
     def __init__(self, st, call, visible):
         super().__init__(st.constants, st.m)
         self.st, self.visible = st, visible
-        self.first = self.next = call.pc + 3
+        self.frames = [(0xFF, call.pc + 3, call.pc + 3)]
         self.stack = False
         ret = call.pc + 2
         self.stored = {0x1FE: 1 << (ret & 255), 0x1FF: 1 << (ret >> 8)}
@@ -52,16 +52,33 @@ class _Frame(Memory):
         if 0x100 <= a < 0x200 and not self.stack:
             raise _Unknown
         if a not in self.stored:
-            if not self.first <= a <= self.next:
+            for k in reversed(range(len(self.frames))):
+                sp, first, limit = self.frames[k]
+                if first <= a <= limit:
+                    self.frames[k] = (sp, first, max(limit, a + 1))
+                    break
+            else:
                 raise _Unknown
-            self.next = max(self.next, a + 1)
         return self.byte(a)
 
     def store(self, addrs, vals):
         a = _one(addrs)
-        if not (2 <= a < 256 or self.stack and a in (0x1FE, 0x1FF)):
+        if not (2 <= a < 256 or self.stack and 0x100 <= a < 0x200):
             raise _Unknown
         self.stored[a] = vals
+
+
+def _stack(mem, op, pc, sp):
+    mem.stack = op in (0x68, 0x48, 0x20, 0x60)
+    if op == 0x20:
+        if sp < 2 or pc > 0xFFFC:
+            raise _Unknown
+        mem.frames.append((sp, pc + 3, pc + 3))
+    elif op == 0x60:
+        if sp != mem.frames[-1][0] - 2:
+            raise _Unknown
+    elif (op == 0x68 and sp >= mem.frames[-1][0]) or (op == 0x48 and not sp):
+        raise _Unknown
 
 
 def _trace(mem, call):
@@ -81,15 +98,15 @@ def _trace(mem, call):
         ):
             raise _Unknown
         info = role(op)
-        if info.ctrl[0] not in ("next", "br", "jmp", "jmpind", "rts"):
+        if info.ctrl[0] not in ("next", "br", "jmp", "jmpind", "jsr", "rts"):
             raise _Unknown
-        if ("SP" in info.reads or "SP" in info.writes) and op not in (0x68, 0x48):
+        if ("SP" in info.reads or "SP" in info.writes) and op not in (0x68, 0x48, 0x20, 0x60):
             raise _Unknown
         if "D" in info.reads and not is_single(regs[11]):
             raise _Unknown
-        mem.stack = op in (0x68, 0x48)
         sp = _one(regs[3])
-        if op == 0x60 and sp != 0xFD:
+        _stack(mem, op, pc, sp)
+        if len(mem.frames) > 1 and op in (0x4C, 0x6C) and sp == mem.frames[-1][0]:
             raise _Unknown
         if op == 0x4C and sp == 0xFF:
             return replace(call, succ=())
@@ -101,12 +118,14 @@ def _trace(mem, call):
         _, targets, regs = edges[0]
         site = _one(targets)
         if op == 0x60:
-            return replace(call, succ=((call.succ[0][0], site),))
+            mem.frames.pop()
+            if not mem.frames:
+                return replace(call, succ=((call.succ[0][0], site),))
         if op == 0x6C:
             mem.st.transfers.setdefault(pc, set()).add(site)
             return replace(call, succ=())
         if site <= pc:
-            key = site, tuple(regs), tuple(mem.stored.items())
+            key = site, tuple(regs), tuple(mem.stored.items()), tuple(mem.frames)
             if key in seen:
                 raise _Unknown
             seen.add(key)
@@ -115,7 +134,7 @@ def _trace(mem, call):
 
 def continuation(st, call, visible):
     """Follow a callee that edits or consumes the return frame, retaining fallthrough on doubt."""
-    if st.m[call.target] not in (0x68, 0xD8, 0x18, 0xA0, 0xA2) or call.forms not in (
+    if st.m[call.target] not in (0x20, 0x68, 0xD8, 0x18, 0xA0, 0xA2) or call.forms not in (
         (),
         (call.op,),
     ):
