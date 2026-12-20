@@ -216,12 +216,21 @@ An RTS resumes at the restored word plus one. When both bytes have been
 consumed, a direct jump removes the continuation and a jump through a proven
 zero-page pointer supplies its own destination.
 
-The proof accepts private zero-page temporaries, PLA and PHA on the two return
-slots, and a contiguous prefix of visible immutable inline bytes. It requires a
+The proof accepts private zero-page temporaries, PLA and PHA on logical stack
+slots, and a contiguous prefix of visible immutable inline bytes per call.
+A nested JSR pushes its own return bytes. Helpers can read the outer
+payload through a shared pointer and restore control to the caller. It requires a
 single successor at every step. Unknown branches, repeated states, stack
-underflow, explicit stack-pointer operations, nested calls and mutable input
+underflow, explicit stack-pointer operations, unbalanced frames and mutable input
 retain ordinary fallthrough. Independent entries and executed starts still
 seed descent into inline bytes.
+
+For an indirect jump, the unique incoming chain can establish a modified
+operand or vector. Reads use the CPU mapping at each instruction and the
+supplied ROM bytes. A bounded index is split before the load so each
+selector supplies its own low and high bytes. An unknown bank or missing ROM
+that leaves the target ambiguous gives no static destination. The oracle
+can still provide executed targets.
 
 A front end can supply `section_notes(args, img)`, keyed by listing name.
 Each value replaces the default notes for that section, including an empty

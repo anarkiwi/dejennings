@@ -5,20 +5,23 @@ import pytest
 import dejennings as dj
 
 
-def test_adjusted_nested_return(asm):
-    img, s = asm("""
+@pytest.mark.parametrize("helper", ["", "jsr noop"])
+def test_adjusted_nested_return(asm, helper):
+    img, s = asm(f"""
 * = $2000
 outer jsr caller
       rts
 caller jsr skip
 payload !byte $ea,$ea
 resume rts
-skip  pla
+skip {helper}
+      pla
       cld
       clc
       adc #2
       pha
 exit  rts
+noop rts
 """)
     img.entry(s["outer"], "entry")
     lst = dj.descend(img)
@@ -197,3 +200,50 @@ finish nop
     more = dj.descend(img)
     assert s["payload"] + 1 in more.insns and s["payload"] not in more.insns
     dj.roundtrip(more)
+
+
+def test_nested_reader_and_restored_frame(asm):
+    img, s = asm(
+        """
+*=$20fb
+start jsr take
+payload !byte $ea,$ea,$ea,0
+resume rts
+take pla
+     sta $fb
+     pla
+     sta $fc
+     jsr scan
+"""
+        + RESTORE
+        + """
+scan ldy #0
+again jsr next
+      bne again
+      rts
+next inc $fb
+     bne fetch
+     inc $fc
+fetch lda ($fb),y
+      rts
+"""
+    )
+    img.entry(s["start"], "entry")
+    lst = dj.descend(img)
+    assert not set(range(s["payload"], s["resume"])) & set(lst.insns)
+    assert (s["done"], s["resume"]) in lst.edges(returns=True)
+    assert s["fetch"] in lst.insns
+    dj.roundtrip(lst)
+
+
+def test_nested_recursive_or_unknown_keeps_fallthrough(asm):
+    img, s = asm("""
+*=$2000
+start jsr take
+payload !byte $ea
+resume rts
+take jsr take
+     rts
+""")
+    img.entry(s["start"], "entry")
+    assert s["payload"] in dj.descend(img).insns

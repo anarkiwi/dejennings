@@ -345,3 +345,88 @@ def test_a_target_inside_a_decoded_instruction_is_not_taken(asm):
     src = src.replace("hi      !byte >h0, >h1", "hi      !byte >h0, >h0+1")
     lst, sym = listing(asm, src)
     assert lst.resolved[sym["via"]] == (sym["h0"],)
+
+
+@pytest.mark.parametrize("bank", [5, 7])
+def test_modified_indirect_banked_table(asm, bank):
+    img, s = asm(f"""
+*=$2000
+start lda #${bank:02x}
+      sta $01
+      ldx #2
+      lda $a000,x
+      sta $fb
+      lda $a001,x
+      sta $fc
+      lda #$fb
+      sta jump+1
+jump  jmp ($00f8)
+ram   rts
+rom   rts
+""")
+    img.entry(s["start"], "entry")
+    img.place(0xA002, s["ram"].to_bytes(2, "little"))
+    lst = dj.descend(img, roms={0xA002: s["rom"].to_bytes(2, "little")})
+    assert lst.resolved[s["jump"]] == (s["ram" if bank == 5 else "rom"],)
+    dj.roundtrip(lst)
+    if bank == 7:
+        assert s["jump"] in dj.descend(img).unresolved
+
+
+def test_dispatch_keeps_each_selector_pair(asm):
+    img, s = asm("""
+*=$2000
+start and #1
+      asl
+      tax
+      lda $a000,x
+      sta $fb
+      lda $a001,x
+      sta $fc
+jump  jmp ($00fb)
+one   rts
+*=$2110
+two   rts
+""")
+    img.entry(s["start"], "entry", 0x37)
+    table = b"".join(s[label].to_bytes(2, "little") for label in ("one", "two"))
+    lst = dj.descend(img, roms={0xA000: table})
+    assert lst.resolved[s["jump"]] == (s["one"], s["two"])
+    dj.roundtrip(lst)
+
+
+@pytest.mark.parametrize(
+    "vector,body",
+    [
+        ("$30ff", "lda #<dest:sta $30ff:lda #>dest:sta $3000:!fill 64,$ea"),
+        ("$00fb", "lda #$34:sta $01:lda $d000:sta $fb:lda $d001:sta $fc:lda #$37:sta $01"),
+    ],
+)
+def test_modified_vector(asm, vector, body):
+    img, s = asm(f"""
+*=$2000
+start {body}
+jump jmp ({vector})
+dest rts
+""")
+    img.entry(s["start"], "entry")
+    if vector == "$00fb":
+        img.place(0xD000, s["dest"].to_bytes(2, "little"))
+    lst = dj.descend(img)
+    assert lst.resolved[s["jump"]] == (s["dest"],)
+    dj.roundtrip(lst)
+
+
+def test_unknown_table_bank_remains_unresolved(asm):
+    img, s = asm("""
+*=$2000
+start sta $01
+jump jmp ($a000)
+dest rts
+other rts
+""")
+    img.entry(s["start"], "entry")
+    img.place(0xA000, s["dest"].to_bytes(2, "little"))
+    lst = dj.descend(img, roms={0xA000: s["other"].to_bytes(2, "little")})
+    assert s["jump"] in lst.unresolved
+    dj.roundtrip(lst)
