@@ -1,5 +1,6 @@
 """Call-site-specific continuations for 6502 return-frame edits."""
 
+from copy import copy
 from dataclasses import replace
 
 from cloudchaymber.flow.graph import LEN, return_edges
@@ -29,8 +30,16 @@ class _Frame(Memory):
         self.st, self.visible = st, visible
         self.frames = [(0xFF, call.pc + 3, call.pc + 3)]
         self.stack = False
+        self.scans = set()
         ret = call.pc + 2
         self.stored = {0x1FE: 1 << (ret & 255), 0x1FF: 1 << (ret >> 8)}
+
+    def fork(self):
+        branch = copy(self)
+        branch.stored = self.stored.copy()
+        branch.frames = self.frames.copy()
+        branch.scans = self.scans.copy()
+        return branch
 
     def immutable(self, a):
         return (
@@ -81,12 +90,8 @@ def _stack(mem, op, pc, sp):
         raise _Unknown
 
 
-def _trace(mem, call):
-    """Run the value-set step along the unique proven path, stopping at a repeated state."""
-    regs = unknown()
-    regs[3] = 1 << 0xFD
-    pc = call.target
-    seen = set()
+def _path(mem, pc, regs, pending, sites, transfers, states):
+    """Follow straight-line code and defer alternate edges to the DFS stack."""
     while True:
         op = int(mem.m[pc])
         end = pc + int(LEN[op])
@@ -109,34 +114,63 @@ def _trace(mem, call):
         if len(mem.frames) > 1 and op in (0x4C, 0x6C) and sp == mem.frames[-1][0]:
             raise _Unknown
         if op == 0x4C and sp == 0xFF:
-            return replace(call, succ=())
+            return
         if op == 0x6C and (sp != 0xFF or mem.m[pc + 2] or mem.m[pc + 1] == 255):
             raise _Unknown
+        if info.ctrl[0] in ("br", "jmp", "rts"):
+            key = pc, tuple(regs), frozenset(mem.stored.items()), tuple(mem.frames)
+            if key in states:
+                if states[key]:
+                    return
+                raise _Unknown
+            states[key] = False
+            pending.append((None, key, None))
         edges = step(op, pc, regs, mem)
-        if len(edges) != 1:
+        if not edges:
             raise _Unknown
+        for _, targets, values in edges[1:]:
+            pending.append((mem.fork(), _one(targets), values))
         _, targets, regs = edges[0]
         site = _one(targets)
         if op == 0x60:
             mem.frames.pop()
             if not mem.frames:
-                return replace(call, succ=((call.succ[0][0], site),))
+                sites.add(site)
+                return
         if op == 0x6C:
-            mem.st.transfers.setdefault(pc, set()).add(site)
-            return replace(call, succ=())
-        if site <= pc:
-            key = site, tuple(regs), tuple(mem.stored.items()), tuple(mem.frames)
-            if key in seen:
+            transfers.add((pc, site))
+            return
+        if site <= pc and info.ctrl[0] == "br":
+            scan = pc, tuple(mem.frames)
+            if scan in mem.scans:
                 raise _Unknown
-            seen.add(key)
+            if len(edges) > 1:
+                mem.scans.add(scan)
         pc = site
+
+
+def _trace(mem, call):
+    """Commit continuations only after every feasible path terminates safely."""
+    regs = unknown()
+    regs[3] = 1 << 0xFD
+    pending = [(mem, call.target, regs)]
+    sites, transfers, states = set(), set(), {}
+    while pending:
+        frame, pc, regs = pending.pop()
+        if frame is None:
+            states[pc] = True
+        else:
+            _path(frame, pc, regs, pending, sites, transfers, states)
+    for pc, target in transfers:
+        mem.st.transfers.setdefault(pc, set()).add(target)
+    return replace(call, succ=tuple((call.succ[0][0], site) for site in sorted(sites)))
 
 
 def continuation(st, call, visible):
     """Follow a callee that edits or consumes the return frame, retaining fallthrough on doubt."""
-    if st.m[call.target] not in (0x20, 0x68, 0xD8, 0x18, 0xA0, 0xA2) or call.forms not in (
-        (),
-        (call.op,),
+    op = int(st.m[call.target])
+    if call.forms not in ((), (call.op,)) or (
+        op not in (0x20, 0x68, 0xD8, 0x18, 0xA0, 0xA2) and role(op).ctrl[0] != "br"
     ):
         return call
     site = slice(call.pc, call.pc + 3)

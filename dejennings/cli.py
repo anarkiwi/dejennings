@@ -9,7 +9,7 @@ import re
 import sys
 
 from . import browse
-from .acme import roundtrip, source
+from .acme import DIALECTS, roundtrip, source
 from .patterns import Pattern, find
 from .info import summary, summary_text
 from .labels import read_symbols
@@ -228,6 +228,11 @@ def _heading(lsts, key):
 
 def cmd_dis(args, img, names, oracle, extents):
     lsts = _listings(args, img, names, oracle, extents)
+    if args.dialect != "acme":
+        if not args.source or args.check:
+            raise CliError("--dialect requires --source and --check requires ACME")
+        if len(lsts) != 1:
+            raise CliError("export one listing at a time with --dialect")
     if args.html or args.dot:
         if args.source or args.check or args.ranges or args.html and args.dot:
             raise CliError("choose --html or --dot alone for a complete listing")
@@ -243,7 +248,10 @@ def cmd_dis(args, img, names, oracle, extents):
         for lst in lsts.values():
             if args.check:
                 roundtrip(lst)
-        sys.stdout.write(sections(lsts, source))
+        try:
+            sys.stdout.write(sections(lsts, lambda lst: source(lst, dialect=args.dialect)))
+        except ValueError as exc:
+            raise CliError(str(exc)) from exc
         return
     for key, lst in lsts.items():
         if _heading(lsts, key):
@@ -365,7 +373,8 @@ _COMMANDS = {
                 ("--dot",),
                 {"choices": ("cfg", "calls"), "help": "Graphviz control flow or call graph"},
             ),
-            (("--source",), {"action": "store_true", "help": "emit ACME source"}),
+            (("--source",), {"action": "store_true", "help": "emit assembler source"}),
+            (("--dialect",), {"choices": tuple(DIALECTS), "default": "acme"}),
             (("--check",), {"action": "store_true", "help": "with --source: prove round trip"}),
         ]
         + _DESCENT,
