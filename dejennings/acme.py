@@ -4,6 +4,7 @@ round trip that proves it."""
 from __future__ import annotations
 
 import re
+from dataclasses import dataclass
 
 import numpy as np
 from jennings.acme import Acme
@@ -21,24 +22,53 @@ _EXPR = re.compile(r"([A-Za-z_]\w*)\+\$([0-9A-F]+)\Z")
 _INDENT = " " * 8
 
 
+@dataclass(frozen=True)
+class _Syntax:
+    byte: str = ".byte"
+    suffix: str = ":"
+    comment: str = ";"
+    constant: str = ""
+    logical: str = ""
+    end: str = ""
+    prefix: str = "dj_"
+
+
+_ACME = _Syntax("!byte", "", logical="!pseudopc $%04X {", end="}", prefix="")
+DIALECTS = {
+    "acme": _ACME,
+    "64tass": _Syntax(logical=".logical $%04X", end=".here"),
+    "ca65": _Syntax(),
+    "kickass": _Syntax(comment="//", constant=".const ", logical=".pseudopc $%04X {", end="}"),
+}
+
+
 class RoundTripError(AssertionError):
     """Assembled source differs from the listing's bytes."""
 
 
-def _bytes(mem, pc, n):
-    return "!byte " + ",".join("$%02X" % mem[(pc + k) & 0xFFFF] for k in range(n))
+def _bytes(mem, pc, n, syntax):
+    return syntax.byte + " " + ",".join("$%02X" % mem[(pc + k) & 0xFFFF] for k in range(n))
 
 
-def _insn(i, name):
-    """The ACME text of ``i``, or ``None`` where only ``!byte`` reproduces it."""
+def _insn(i, name, syntax):
+    """Return None where mnemonic assembly could change the encoding."""
+    if syntax is not _ACME and (i.illegal or i.mode in _ABS and i.ref < 256):
+        return None
     if not i.canonical or branch_wraps(i):
         return None
     if i.mode in ("impl", "acc"):
         return i.mn.lower()
     named = name(i.ref) if i.ref is not None and i.mode != "imm" else None
+    if syntax is not _ACME:
+        if i.mode in _ZP:
+            named = None
+        elif named:
+            named = syntax.prefix + named
     opd = operand_text(i, lambda a: named)
+    if syntax is DIALECTS["64tass"]:
+        opd = opd.replace(",X", ",x").replace(",Y", ",y")
     size = ""
-    if named is not None and i.ref < 0x100:
+    if syntax is _ACME and named is not None and i.ref < 0x100:
         size = "+1" if i.mode in _ZP else "+2" if i.mode in _ABS or i.mode == "ind" else ""
     return "%s%s %s" % (i.mn.lower(), size, opd)
 
@@ -51,52 +81,82 @@ def _value(namer_used, name):
     return name, namer_used[name]
 
 
-def source(lst, *, cpu="6510", notes=True):
-    """ACME source reproducing the bytes of every span of ``lst``; a copied span is a
-    ``!pseudopc`` block at its run address, assembled at its load address."""
+def _row(lst, row, namer, syntax, notes):
+    extra = note_text(lst, row.pc) if notes else []
+    code = None
+    if row.kind == "insn":
+        i = lst.insns[row.pc]
+        code = _insn(i, namer(i), syntax)
+        if notes:
+            extra = comments(lst, i) + extra
+        if code is None:
+            extra.insert(0, _plain(i))
+    elif notes:
+        asc = (
+            _plain(lst.insns[row.pc])
+            if row.kind == "cut"
+            else _ascii(lst.mem[row.pc : row.pc + row.n].tolist())
+        )
+        if asc:
+            extra.insert(0, asc)
+    line = code or _bytes(lst.mem, row.pc, row.n, syntax)
+    return _INDENT + line + ("  " + syntax.comment + " " + "; ".join(extra) if extra else "")
+
+
+def _blocks(lst, rows, dialect, syntax):
+    """Lay out ca65's contiguous CODE segment in physical load order."""
+    end = None
+    spans = [(lst.origins.get(lo, lo), lo, hi - lo) for lo, hi in lst.spans]
+    if syntax is not _ACME:
+        spans.sort()
+    for org, pc, size in spans:
+        if syntax is not _ACME and end is not None and org < end:
+            raise ValueError("dialect requires non-overlapping load ranges")
+        yield ""
+        if dialect == "ca65":
+            if end is not None and org > end:
+                yield ".res %d, $00" % (org - end)
+            yield ".org $%04X" % pc
+        else:
+            yield "* = $%04X" % org
+            if org != pc:
+                yield syntax.logical % pc
+        yield from rows[pc]
+        if org != pc and syntax.end:
+            yield syntax.end
+        end = org + size
+
+
+def source(lst, *, cpu="6510", notes=True, dialect="acme"):
+    """Source for ACME, 64tass, ca65 or Kick Assembler, with copied code at its run address."""
+    if dialect not in DIALECTS:
+        raise ValueError(f"unknown source dialect {dialect!r}")
+    syntax = DIALECTS[dialect]
     namer = Namer(lst)
+    blocks = {lo: [] for lo, _ in lst.spans}
     body, placed, owner = [], set(), {}
-    starts, block = {lo for lo, _ in lst.spans}, False
     for row in lst.rows:
-        if row.pc in starts:
-            body += ["}"] if block else []
-            block = row.pc in lst.origins
-            org = lst.origins.get(row.pc, row.pc)
-            body += ["", "* = $%04X" % org] + (["!pseudopc $%04X {" % row.pc] if block else [])
+        if row.pc in blocks:
+            body = blocks[row.pc]
         if row.kind == "insn":
             for k in range(1, row.n):
                 owner[row.pc + k] = row.pc
         label = lst.labels.get(row.pc)
         if label:
-            body.append(label)
+            body.append(syntax.prefix + label + syntax.suffix)
             placed.add(label)
-        if row.kind == "insn":
-            i = lst.insns[row.pc]
-            got = _insn(i, namer(i))
-            extra = comments(lst, i) + note_text(lst, row.pc) if notes else []
-            if got is None:
-                got, extra = _bytes(lst.mem, row.pc, row.n), [_plain(i)] + extra
-            body.append(_INDENT + got + ("  ; " + "; ".join(extra) if extra else ""))
-            continue
-        data = [int(lst.mem[(row.pc + k) & 0xFFFF]) for k in range(row.n)]
-        asc = _ascii(data) if notes else ""
-        if row.kind == "cut" and notes:
-            asc = _plain(lst.insns[row.pc])
-        extra = ([asc] if asc else []) + (note_text(lst, row.pc) if notes else [])
-        body.append(
-            _INDENT + _bytes(lst.mem, row.pc, row.n) + ("  ; " + "; ".join(extra) if extra else "")
-        )
-    body += ["}"] if block else []
+        body.append(_row(lst, row, namer, syntax, notes))
     defs = {}
     for a, name in lst.labels.items():
         if name not in placed:
-            defs[name] = _equate(lst, a, owner)
+            defs[name] = _equate(lst, a, owner) if syntax is _ACME else "$%04X" % a
     for name in namer.used:
         base, value = _value(namer.used, name)
         if base not in placed and base not in defs and IDENT.match(base):
             defs[base] = "$%0*X" % (2 if value < 0x100 else 4, value & 0xFFFF)
-    head = ["!cpu %s" % cpu] + ["%s = %s" % (n, v) for n, v in sorted(defs.items())]
-    return "\n".join(head + body) + "\n"
+    head = ["!cpu %s" % cpu] if syntax is _ACME else []
+    head.extend(f"{syntax.constant}{syntax.prefix}{n} = {v}" for n, v in sorted(defs.items()))
+    return "\n".join([*head, *_blocks(lst, blocks, dialect, syntax)]) + "\n"
 
 
 def _equate(lst, a, owner):

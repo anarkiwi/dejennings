@@ -219,11 +219,15 @@ zero-page pointer supplies its own destination.
 The proof accepts private zero-page temporaries, PLA and PHA on logical stack
 slots, and a contiguous prefix of visible immutable inline bytes per call.
 A nested JSR pushes its own return bytes. Helpers can read the outer
-payload through a shared pointer and restore control to the caller. It requires a
-single successor at every step. Unknown branches, repeated states, stack
-underflow, explicit stack-pointer operations, unbalanced frames and mutable input
-retain ordinary fallthrough. Independent entries and executed starts still
-seed descent into inline bytes.
+payload through a shared pointer and restore control to the caller. When both
+sides of a branch are possible, each follows its own registers, scratch
+memory and stack. Descent retains every proven return site, including ordinary
+fallthrough when a path returns without adjusting the frame. It commits
+indirect targets only when all paths succeed. A cycle, an ambiguous backward
+branch taken again without advancing the scan, stack underflow, explicit
+stack-pointer operations, unbalanced frames or mutable input preserves
+ordinary fallthrough. Independent entries and executed starts still seed
+descent into inline bytes.
 
 For an indirect jump, the unique incoming chain can establish a modified
 operand or vector. Reads use the CPU mapping at each instruction and the
@@ -265,3 +269,35 @@ Debug names with conflicting addresses and addresses outside the CPU space
 are omitted. `dejennings.debug_symbols.read_names` retains aliases. A listing
 uses the first valid identifier per address. The `FrontEnd.names(args, img)`
 hook supplies default address names before `--labels` and `-D`.
+
+## Source dialects
+
+```sh
+dejennings dis game.prg --source --dialect 64tass > game.asm
+64tass -C -o rebuilt.prg game.asm
+dejennings dis game.prg --source --dialect kickass > game.asm
+java -jar KickAss.jar game.asm
+dejennings dis game.prg --source --dialect ca65 > game.s
+ca65 -o game.o game.s
+```
+
+The Python equivalent is `dj.source(lst, dialect="64tass")`. The default
+`acme` supports `--check` and `dj.roundtrip` through jennings. For the other
+dialects export one listing at a time with disjoint load ranges. Names carry a `dj_` prefix to avoid
+reserved words. Undocumented instructions, absolute encodings with zero-page
+operands and wrapping branches use literal bytes with mnemonic comments.
+
+64tass and Kick Assembler keep separate load and run addresses with
+`.logical` and `.pseudopc`. ca65 uses `.org` for run addresses and emits
+one contiguous CODE segment in load order with zero-filled gaps. Link it
+as raw bytes with `ld65 -C image.cfg -o game.bin game.o` and this configuration.
+
+```text
+MEMORY { ALL: start=$0000, size=$10000; }
+SEGMENTS { CODE: load=ALL; }
+```
+
+The first output byte belongs at the lowest load address. CI compares
+each loaded span against the input under all four assemblers. For local
+checks install 64tass, cc65 and Java, set `KICKASS_JAR` to the path to
+KickAss.jar, then run `pytest tests/test_dialects.py`.

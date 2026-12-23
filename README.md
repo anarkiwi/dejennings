@@ -17,6 +17,7 @@ pip install dejennings
 dejennings info game.prg          # segments, entries, code/data bytes, I/O, SMC, vectors, unresolved
 dejennings dis game.prg           # annotated listing from the BASIC SYS line
 dejennings dis game.prg --source --check > game.a   # ACME source, round trip proven
+dejennings dis game.prg --source --dialect 64tass > game.asm   # also ca65 and kickass
 dejennings xref game.prg --io     # which code touches which chip register
 dejennings dis dump.bin@0801 --entry 080d --facts facts.json --extents tables.json --labels syms.txt
 dejennings dis run.bin --facts facts.json --roms   # executed KERNAL/BASIC listed from verified ROMs

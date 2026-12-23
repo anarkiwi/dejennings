@@ -97,7 +97,10 @@ done jmp ($fb)
 
 
 @pytest.mark.parametrize("suffix", [RESTORE, TRANSFER])
-def test_each_inline_string_has_its_own_continuation(asm, suffix):
+@pytest.mark.parametrize(
+    "reader", [SCAN, SCAN.replace("take pla", "take bcc readfirst\n     clc\nreadfirst pla")]
+)
+def test_each_inline_string_has_its_own_continuation(asm, suffix, reader):
     img, s = asm("""
 *=$20fb
 start jsr take
@@ -105,7 +108,7 @@ first !byte $ea,$ea,$ea,0
 second jsr take
 empty !byte 0
 resume rts
-""" + SCAN + suffix)
+""" + reader + suffix)
     img.entry(s["start"], "entry")
     lst = dj.descend(img)
     assert not set(range(s["first"], s["second"])) & set(lst.insns)
@@ -247,3 +250,53 @@ take jsr take
 """)
     img.entry(s["start"], "entry")
     assert s["payload"] in dj.descend(img).insns
+
+
+@pytest.mark.parametrize("delta", [0, 1, 2])
+def test_both_outcomes_edit_private_frames(asm, delta):
+    img, s = asm(f"""
+*=$2000
+start jsr take
+payload !byte $ea
+one rts
+two rts
+take bcc other
+     pla
+     cld
+     clc
+     adc #1
+     pha
+     rts
+other pla
+      cld
+      clc
+      adc #{delta}
+      pha
+      rts
+""")
+    img.entry(s["start"], "entry")
+    lst = dj.descend(img)
+    assert {t for _, t in lst.insns[s["start"]].succ} == {s["one"], s["payload"] + delta}
+    assert (s["payload"] in lst.insns) == (delta == 0)
+    dj.roundtrip(lst)
+
+
+@pytest.mark.parametrize("bad", ["lda $22", "jmp other"])
+def test_one_unprovable_path_preserves_fallthrough(asm, bad):
+    img, s = asm(f"""
+*=$2000
+start jsr take
+payload !byte $ea
+resume rts
+take bcs edit
+other {bad}
+edit pla
+     cld
+     clc
+     adc #1
+     pha
+     rts
+""")
+    img.entry(s["start"], "entry")
+    lst = dj.descend(img)
+    assert [t for _, t in lst.insns[s["start"]].succ] == [s["payload"]]
