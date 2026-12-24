@@ -20,6 +20,8 @@ How dejennings decides what is code, what it is called and how it is written out
   (default the loaded segments), outside extents, and where the bank maps RAM.
 - A transfer whose operand bytes a store writes (the oracle's stores, or a decoded store to the
   operand's exact address) is computed: its image target is not followed.
+  A decoded store writes the chips, not the RAM under them, where every port value reaching it
+  maps I/O at its operand; where the port is unknown it may write either.
 - Computed transfers (`JMP (ind)`, RTS/RTI dispatch, patched operands) take the oracle's edges
   first; then `cloudchaymber.vsa.resolve.Tables` over constant memory (the loaded image minus
   the I/O window and written bytes), keeping only targets that decode a documented opcode other
@@ -37,7 +39,8 @@ How dejennings decides what is code, what it is called and how it is written out
 
 - The CPU port's low three bits select what `$A000-$BFFF`, `$D000-$DFFF` and `$E000-$FFFF`
   read (`vagrant_moses.memmap.banking`). Each start carries the set of port values reaching
-  it: entries take the port the image gives them (`$37` otherwise), a store to `$01` sets the values
+  it: entries take the port they are given (otherwise `$37`, or `$34` for an entry whose loaded
+  byte lies under I/O), a store to `$01` sets the values
   cloudchaymber's value-set step gives over the straight-line code before it (any value when
   unknown or on a store to `$00`), calls return through `flow.graph.return_edges`.
 - A transfer into ROM under its bank is external (`rom`), named from the KERNAL jump table and
