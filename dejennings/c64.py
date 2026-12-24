@@ -13,6 +13,7 @@ from vagrant_moses.kernal import JUMP_TABLE
 
 __all__ = [
     "DEFAULT_PORT",
+    "RAM_PORT",
     "VECTORS",
     "hardware_name",
     "io_mask",
@@ -24,6 +25,8 @@ __all__ = [
 ]
 
 DEFAULT_PORT = mm.BANK_DEFAULT
+#: The ``$01`` value under which the CPU reads RAM everywhere.
+RAM_PORT = 0x34
 _RAM, _BASIC, _KERNAL, _CHARGEN, _IO = range(5)
 
 #: ``{lo byte address: (name, kind)}`` of the vectors code installs to take interrupts.

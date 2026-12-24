@@ -73,12 +73,12 @@ def _decode(st, pc):
     return i
 
 
-def _patched(st, i):
-    """Whether ``i`` is a transfer whose operand bytes some store may write."""
+def _patched(i, written):
+    """Whether ``i`` is a transfer some of whose operand bytes are ``written``."""
     if i.target is None or i.mode == "ind":
         return False
     cells = [(i.pc + k) & 0xFFFF for k in range(1, i.size)]
-    return bool(st.written[cells].any())
+    return bool(written[cells].any())
 
 
 def _where(sp, addr, mask):
@@ -121,13 +121,13 @@ def _walk(st, roots, progress=None):
                 st.external.setdefault(pc, "unloaded")
                 continue
         i = _decode(st, pc)
-        if i.op == _JSR and not _patched(st, i):
+        if i.op == _JSR and not _patched(i, st.written):
             i = continuation(st, i, lambda p, bank=mask: _where(st.sp, p, bank) == "ram")
         st.insns[pc] = i
         st.bank[pc] = st.bank.get(pc, 0) | mask
         if progress is not None:
             progress.update(1)
-        if _patched(st, i):
+        if _patched(i, st.written):
             succ = [(k, t) for k, t in i.succ if t != i.target or k == FALLTHRU]
         else:
             succ = list(i.succ)
@@ -139,15 +139,17 @@ def _walk(st, roots, progress=None):
             todo.append((t, mask))
 
 
-def _static_written(insns, indexed=False):
+def _static_written(insns, sp=None, bank=None, indexed=False):
     """bool [65536]: the bytes the decoded stores write at their operand's address, and with
-    ``indexed`` the 256 bytes from an indexed store's base."""
+    ``indexed`` the 256 bytes from an indexed store's base. With ``bank`` (``{pc: port bit
+    set}`` in space ``sp``) a store that reaches I/O under every port value writes no byte."""
     out = np.zeros(0x10000, bool)
     for i in insns.values():
         if i.ref is None or not (is_store(i.op) or is_rmw(i.op)):
             continue
         if i.mode in ("abs", "zp"):
-            out[i.ref] = True
+            if bank is None or _where(sp, i.ref, bank.get(i.pc, 0)) != "io":
+                out[i.ref] = True
         elif not indexed:
             continue
         elif i.mode in ("absx", "absy"):
@@ -155,6 +157,11 @@ def _static_written(insns, indexed=False):
         elif i.mode in ("zpx", "zpy"):
             out[(i.ref + np.arange(0x100)) & 0xFF] = True
     return out
+
+
+def _patched_set(st, written):
+    """The starts of the transfers whose operand bytes are ``written``."""
+    return {pc for pc, i in st.insns.items() if _patched(i, written)}
 
 
 def _succ_map(insns):
@@ -182,9 +189,9 @@ def _computed(insns, st):
         for pc, i in insns.items()
         if i.op in (_JMP_IND, _RTS, _RTI)
         or i.op in (0x4C, _JSR)
-        and _patched(st, i)
+        and _patched(i, st.written)
         or i.mode == "rel"
-        and _patched(st, i)
+        and _patched(i, st.written)
     ]
 
 
@@ -542,6 +549,9 @@ def descend(
     port_of = dict(img.ports) if img is not None else {}
     port_of.update(ports or {})
     loaded = (img.loaded() if img is not None else np.ones(0x10000, bool)) | view.runs
+    if sp.banked:
+        under_io = (a for a in roots if loaded[a] and sp.region(a, c64.DEFAULT_PORT) == "io")
+        port_of = {**dict.fromkeys(under_io, c64.RAM_PORT), **port_of}
     image = loaded & ~sp.io
     executed = frozenset(a & 0xFFFF for a in oracle.executed)
     written = oracle.written()
@@ -568,17 +578,14 @@ def descend(
         seeds = [(a, 1 << (port_of.get(a, c64.DEFAULT_PORT) & 7)) for a in sorted(roots)]
         seeds += [(a, _ALL_BITS) for a in sorted(executed)]
         _walk(st, seeds, progress_bar)
-        more_written = _static_written(st.insns) & ~st.written
-        st.written |= more_written
+        st.written |= _static_written(st.insns, sp, known)
         edited = any(
             i.op == _JSR and [t for _, t in i.succ] != [(i.pc + 3) & 0xFFFF]
             for i in st.insns.values()
         )
         if edited:
             st.constants = image & ~_static_written(st.insns, indexed=True)
-        if any(_patched(st, i) for i in st.insns.values()) or (
-            edited and not np.array_equal(st.constants, image)
-        ):
+        if _patched_set(st, st.written) or (edited and not np.array_equal(st.constants, image)):
             st.insns.clear()
             st.transfers.clear()
             st.bank.clear()
@@ -598,6 +605,8 @@ def descend(
             port_of[t] = _port(more[t][1], port_of.get(t, c64.DEFAULT_PORT))
         roots.update(new)
         changed = bool(new) or bool(values) and bank != known
+        now = written | _static_written(st.insns, sp, bank)
+        changed |= _patched_set(st, st.written) != _patched_set(st, now)
         if not tried:
             tried = True
             pruned = _prune(st, roots, resolved, oracle)

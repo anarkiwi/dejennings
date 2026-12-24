@@ -34,7 +34,8 @@ resolvers=(), prune=True, ports=None, follow_rom=False, names=None, labeler=None
 progress=False, space=None, roms=None, copies=(), split_rom=True, vectors=True)`: recursive descent
 (docs/rules.md). `mem` is an `Image` or 64 KiB;
 `entries` a list or `{address: why}` added to the image's; `inside` `[lo, hi)` bounds static
-decoding (default: the loaded segments); `ports` `{entry: $01}`; `resolvers` are callables
+decoding (default: the loaded segments); `ports` `{entry: $01}` (default `$37`, `$34` for a
+loaded entry under I/O); `resolvers` are callables
 `(mem, insns, unresolved) -> {transfer: targets}` asked after the oracle and cloudchaymber;
 `copies` are `Copy`s the run made (docs/rules.md, *Copies*); `space` overrides the image's
 address space; `roms` `{base: bytes}` checks which executed starts ran from ROM, and
