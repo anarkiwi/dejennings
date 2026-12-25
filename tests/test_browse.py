@@ -7,7 +7,7 @@ from conftest import prg_bytes
 from dejennings import Oracle, descend
 from dejennings.browse import dot, html
 from dejennings.cli import main
-from dejennings.debug_symbols import read_names
+from dejennings.debug_symbols import read_lines, read_names
 from dejennings.labels import read_symbols
 
 
@@ -35,6 +35,33 @@ scope\tid=1,name="play",parent=0
     assert read_symbols(ld) == {0x1000: "play", 0x1002: "play_next"}
     with pytest.raises(ValueError, match="cyclic"):
         read_symbols(ld.replace("parent=0", "parent=1"))
+
+
+def test_ld65_lines(tmp_path):
+    dbg = tmp_path / "out" / "game.dbg"
+    dbg.parent.mkdir()
+    text = """version\tmajor=2,minor=0
+file\tid=0,name="../src/my game.s",size=100,mtime=0x0,mod=0
+file\tid=1,name="inc.s",size=10,mtime=0x0,mod=0
+line\tid=0,file=0,line=3,span=1
+line\tid=1,file=0,line=4
+line\tid=2,file=1,line=7,type=2,count=1,span=2+0
+seg\tid=0,name="CODE",start=0x000810,size=0x20,addrsize=absolute,type=ro
+seg\tid=1,name="DATA",start=0x00C000,size=0x10,addrsize=absolute,type=rw
+span\tid=0,seg=0,start=0,size=2,type=1
+span\tid=1,seg=0,start=5,size=3
+span\tid=2,seg=1,start=0x4,size=1
+sym\tid=0,name="start",scope=0,val=0x810,type=lab
+scope\tid=0,name=""
+"""
+    dbg.write_text(text)
+    main_s, inc = (tmp_path / "src" / "my game.s").resolve(), (dbg.parent / "inc.s").resolve()
+    assert list(read_lines(str(dbg))) == [(0x815, main_s, 3), (0xC004, inc, 7), (0x810, inc, 7)]
+    assert read_names(dbg) == {"start": 0x810}
+    for bad in ("span=2+0", "seg=1", "file=1", "start=0x4"):
+        dbg.write_text(text.replace(bad, bad[:-1] + "9" if bad[-1] != "4" else "start=x"))
+        with pytest.raises(ValueError, match="invalid debug symbols"):
+            list(read_lines(dbg))
 
 
 @pytest.fixture(name="image")

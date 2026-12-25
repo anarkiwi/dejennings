@@ -320,6 +320,12 @@ are omitted. `dejennings.debug_symbols.read_names` retains aliases. A listing
 uses the first valid identifier per address. The `FrontEnd.names(args, img)`
 hook supplies default address names before `--labels` and `-D`.
 
+`dejennings.debug_symbols.read_lines(path)` reads the line table of an ld65
+`--dbgfile` and yields `(address, source path, line)` for each span of each
+source line: the address is the span's segment start plus its offset, the path
+is resolved against the debug file's directory. Lines that assembled no bytes
+are skipped; a malformed table raises `ValueError`.
+
 ## Source dialects
 
 ```sh
