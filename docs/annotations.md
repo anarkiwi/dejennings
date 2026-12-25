@@ -55,6 +55,9 @@ fields = ["role"]                           # default: every shown field
 
 `project.renamed(text)` is an annotation file with the hex its prose cites replaced by names.
 
+`check(lst, names, constants)` with `analyse(...).code.constants()` also lists the constants the
+code compares with or stores in a variable whose declared `values` exclude them.
+
 ## As data
 
 | Method | Gives |
@@ -95,6 +98,31 @@ Tables of the layout:
 | `[[area]]` | `start`, `end_excl`, `io`: a named stretch its addresses are offsets of; `io` hides from `bank = "ram"` code |
 | `[[map]]` | a memory map: `text`, `image`, `end_excl`, `bands` of `{ start, end_excl, kind, text }`, `kind` one of `code`, `data`, `hw`, `sys` |
 
-`dejennings.document.Known` adds what an analysis found: `names` in place of the project's,
+`known`, a `dejennings.document.Known`, adds what an analysis found: `names` in place of the project's,
 `immediates` `{pc: name}`, lines `above` and texts `beside` an instruction, `facts`
 `{address: {field: text}}` for fields an entry leaves out, and `patches`.
+
+## Derived facts
+
+```python
+found = dj.analyse(lst, notes, [0x0800])      # Findings(patches, code), the whole program at once
+known = dj.explain(lst, notes, found=found)   # Known
+text = dj.source(lst, project=notes, known=known)
+```
+
+`analyse(lst, project, entries=(), *, progress=False)` runs cloudchaymber's analyses on the
+instructions of `lst`: `patches` are the project's patched instructions joined with those some
+store names alone, `code` the `Definitions` of its registers. `entries` are where the program is
+started; code they do not lead to is run from any state. The I/O area is no memory to code outside
+it, unless `bank = "ram"` says so. The project gives the targets of patched calls (`smc_dispatch`)
+and the variables registers hold on entry (`register_inputs`).
+
+`explain(lst, project, names=None, found=None)` puts them in the project's words. Its own text wins.
+
+| Known | Holds |
+|---|---|
+| `beside` | what a branch tests ("mode was EDIT?"), unless its flag comes from several places or a value has more than three origins; what a store of one constant sets in a chip register (vagrant-moses `regnames.describe`), not in `bank = "ram"` code |
+| `above` | three or more compares of one variable in a row as a table of cases |
+| `immediates` | constants that are one value of `value_names` in every variable they meet |
+| `facts` | `inputs`, `outputs` and `registers_clobbered` of each `function` whose transfers are all known, KERNAL calls with their documented registers |
+| `patches` | the patched instructions, an opcode with those it can become; `inconclusive` where the stores do not say |

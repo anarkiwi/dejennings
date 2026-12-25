@@ -34,6 +34,7 @@ primitives: `flow.graph.LEN`/`STOPS`/`successors`/`return_edges`/`instruction_by
 | `carry` | `carry`, `agree`: two builds aligned by opcode stream |
 | `project` | `Project`: annotation tables as names, extents and prose, and their checks |
 | `document` | source written out with a project: scopes, records, data rows, equates, map |
+| `explain` | what cloudchaymber's analyses of the listing add to a project, in words |
 | `patterns` | `find`: masked byte patterns with byte and word captures |
 | `graph` | inbound edges (`callers`), `reachable`, `data_spans` and `unnamed` |
 | `xref`, `info`, `trace`, `cli` | cross references, the summary, traced calls, the CLI |

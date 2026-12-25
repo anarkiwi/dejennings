@@ -5,6 +5,7 @@ from .acme import RoundTripError, differences, roundtrip, source
 from .carry import agree, carry
 from .decode import decode, insn_text
 from .descend import descend, rom_listing
+from .explain import analyse, explain
 from .graph import callers, data_spans, reachable, unnamed
 from .patterns import Match, Pattern, find
 from .linear import linear
@@ -15,7 +16,7 @@ from .render import symbol_index, text
 from .sections import Stage, end_facts, listings, sections
 from .space import SPACES, verified_roms
 
-__version__ = "0.10.0"
+__version__ = "0.11.0"
 
 __all__ = [
     "Copy",
@@ -34,6 +35,7 @@ __all__ = [
     "SPACES",
     "Stage",
     "agree",
+    "analyse",
     "callers",
     "carry",
     "data_spans",
@@ -41,6 +43,7 @@ __all__ = [
     "descend",
     "differences",
     "end_facts",
+    "explain",
     "find",
     "insn_text",
     "linear",

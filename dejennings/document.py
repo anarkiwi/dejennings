@@ -16,7 +16,7 @@ from .labels import IDENT
 from .project import PATCHES, PROSE, address
 from .render import _plain
 
-__all__ = ["Known", "document", "numbered"]
+__all__ = ["Known", "document", "numbered", "ram_runs"]
 
 _RULE = "─" * 70
 _ROW = 16
@@ -66,6 +66,18 @@ def numbered(lst, names, blocks, refs=None):
             numbers = counts.setdefault(k, count(1))
             fresh = ("%s_%d" % (blocks[starts[k - 1]], n) for n in numbers)
             out[a] = next(n for n in fresh if n not in taken) if k else "L_%04X" % a
+    return out
+
+
+def ram_runs(project, code):
+    """``[(start, end)]`` of the straight runs of the instructions ``code`` from the entries of
+    ``bank = "ram"``."""
+    out = []
+    for start in (a for a, body in project.entries.items() if body.get("bank") == "ram"):
+        end, mn = start, None
+        while end in code and mn not in _ENDS:
+            end, mn = code[end].end, code[end].mn
+        out.append((start, end))
     return out
 
 
@@ -176,9 +188,7 @@ class _Document:  # pylint: disable=too-many-instance-attributes
         self.placed = {a: name for s in project.segments for name, a in s["instances"]}
         self.local, self.qualified = self._scopes()
         self.stored = {i.ref for i in self.code.values() if i.mn in _STORES and i.mode == "abs"}
-        self.banked = [
-            (a, self._run(a)) for a, body in self.entries.items() if body.get("bank") == "ram"
-        ]
+        self.banked = ram_runs(project, self.code)
         self.patches = known.patches
         if self.patches is None:
             self.patches = {table: project.patches(table) for table in PATCHES}
@@ -189,14 +199,6 @@ class _Document:  # pylint: disable=too-many-instance-attributes
 
     def _inside(self, a):
         return any(lo <= a < hi for lo, hi in self.lst.spans)
-
-    def _run(self, a):
-        """The end of the straight run of instructions from ``a``."""
-        while a in self.code:
-            i, a = self.code[a], self.code[a].end
-            if i.mn in _ENDS:
-                break
-        return a
 
     def _block(self, a):
         """The annotated instruction whose scope holds ``a``."""
