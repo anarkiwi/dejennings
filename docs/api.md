@@ -165,7 +165,7 @@ under the bank at the instruction. A name stands for one address (docs/rules.md,
   `KERN`, `BASIC`, `ROM` (a ROM routine).
 - `dj.insn_text(mem, pc, labels=None, upper=False)`: py65's `instruction_at` text.
 - `dj.Project.load(*paths)`: a program's annotations; see [annotations.md](annotations.md).
-- `dj.source(lst, cpu="6510", notes=True)` and `dj.roundtrip(lst, text=None, image=None)`: ACME
+- `dj.source(lst, cpu="6510", notes=True, dialect="acme", prefix=None)` and `dj.roundtrip(lst, text=None, image=None)`: ACME
   source, and its assembly by `jennings.acme.Acme` compared with every span (`RoundTripError`);
   a copied span is `* = $SRC` and a `!pseudopc $DST { }` block, compared at `SRC`. With `image`,
   the `Image` listed, every byte it loads must also be listed with its value.
@@ -326,8 +326,10 @@ ca65 -o game.o game.s
 The Python equivalent is `dj.source(lst, dialect="64tass")`. The default
 `acme` supports `--check` and `dj.roundtrip` through jennings. For the other
 dialects export one listing at a time with disjoint load ranges. Names carry a `dj_` prefix to avoid
-reserved words. Undocumented instructions, absolute encodings with zero-page
-operands and wrapping branches use literal bytes with mnemonic comments.
+reserved words; `prefix=""` keeps them as given. Undocumented instructions are written as the
+dialect's own mnemonics and absolute operands in the zero page with its size prefix. Opcodes an
+assembler encodes otherwise (`JAM`, most `NOP`s, doubles of others) and wrapping branches are
+bytes with a mnemonic comment.
 
 64tass and Kick Assembler keep separate load and run addresses with
 `.logical` and `.pseudopc`. ca65 uses `.org` for run addresses and emits

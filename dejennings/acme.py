@@ -6,10 +6,11 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 import numpy as np
+from cloudchaymber.isa import ILLEGAL_OPCODES, OPCODES
 from cloudchaymber.masks import mask
 from jennings.acme import Acme
 
-from .decode import operand_text
+from .decode import CANONICAL, operand_text
 from .labels import IDENT
 from .load import Image
 from .model import note_text
@@ -19,26 +20,88 @@ __all__ = ["RoundTripError", "differences", "roundtrip", "source"]
 
 _ZP = frozenset(("zp", "zpx", "zpy", "indx", "indy"))
 _ABS = frozenset(("abs", "absx", "absy"))
+_LONG = {"abs": "zp", "absx": "zpx", "absy": "zpy"}
+_SHORT = frozenset(_LONG.values())
+_FORMS = frozenset(OPCODES[op] for op in range(256))
 _INDENT = " " * 8
 
 
+def _native(names, absent=()):
+    """``{opcode: mnemonic}`` of the undocumented opcodes an assembler encodes back, ``names``
+    those it calls otherwise than cloudchaymber."""
+    named = {op: OPCODES[op][0] for op in ILLEGAL_OPCODES if op not in absent}
+    return {op: names.get(op, names.get(mn, mn.lower())) for op, mn in named.items()}
+
+
+_JAMS = {op for op in ILLEGAL_OPCODES if OPCODES[op][0] == "JAM"}
+_NOPS = {op for op in ILLEGAL_OPCODES if OPCODES[op][0] == "NOP"} - {0x04, 0x0C, 0x14, 0x1C, 0x80}
+_ACME_NATIVE = {op: OPCODES[op][0].lower() for op in CANONICAL}
+_TASS_NATIVE = _native({"LXA": "lax"}, _JAMS | _NOPS | {0x2B, 0xEB})
+_CA65_NATIVE = _native({"LXA": "lax", "SBX": "axs"}, _JAMS | _NOPS | {0x2B, 0xEB})
+_KICK_NATIVE = _native(
+    {"LXA": "lax", "SBX": "axs", "ANE": "xaa", "SHA": "ahx", 0x2B: "anc2", 0xEB: "sbc2"},
+    _JAMS | _NOPS,
+)
+
+
 @dataclass(frozen=True)
-class _Syntax:
+class _Syntax:  # pylint: disable=too-many-instance-attributes
+    """How an assembler writes what sources use: ``wide`` and ``narrow`` force the size of an
+    operand, ``logical`` and ``end`` enclose copied code."""
+
+    cpu: str
+    native: dict
+    wide: str
+    narrow: str
     byte: str = ".byte"
     suffix: str = ":"
     comment: str = ";"
     constant: str = ""
+    origin: str = "* = $%04X"
     logical: str = ""
     end: str = ""
     prefix: str = "dj_"
 
 
-_ACME = _Syntax("!byte", "", logical="!pseudopc $%04X {", end="}", prefix="")
+_ACME = _Syntax(
+    "!cpu 6510",
+    _ACME_NATIVE,
+    "%s+2 %s",
+    "%s+1 %s",
+    byte="!byte",
+    suffix="",
+    logical="!pseudopc $%04X {",
+    end="}",
+    prefix="",
+)
 DIALECTS = {
     "acme": _ACME,
-    "64tass": _Syntax(logical=".logical $%04X", end=".here"),
-    "ca65": _Syntax(),
-    "kickass": _Syntax(comment="//", constant=".const ", logical=".pseudopc $%04X {", end="}"),
+    "64tass": _Syntax(
+        '.cpu "6502i"',
+        _TASS_NATIVE,
+        "%s @w %s",
+        "%s @b %s",
+        logical=".logical $%04X",
+        end=".here",
+    ),
+    "ca65": _Syntax(
+        '.setcpu "6502X"',
+        _CA65_NATIVE,
+        "%s a:%s",
+        "%s z:%s",
+        origin=".org $%04X",
+    ),
+    "kickass": _Syntax(
+        ".cpu _6502",
+        _KICK_NATIVE,
+        "%s.abs %s",
+        "%s.zp %s",
+        comment="//",
+        constant=".label ",
+        origin="        *=$%04X",
+        logical=".pseudopc $%04X {",
+        end="}",
+    ),
 }
 
 
@@ -50,35 +113,36 @@ def _bytes(mem, pc, n, syntax):
     return syntax.byte + " " + ",".join("$%02X" % mem[(pc + k) & 0xFFFF] for k in range(n))
 
 
-def _insn(i, name, syntax):
-    """Return None where mnemonic assembly could change the encoding."""
-    if syntax is not _ACME and (i.illegal or i.mode in _ABS and i.ref < 256):
-        return None
-    if not i.canonical or branch_wraps(i):
+def _insn(i, name, syntax, body=()):
+    """The instruction as text with ``name(address)`` for its operand, a zero page label of
+    ``body`` forced to its size; ``None`` where the assembler would encode it otherwise."""
+    mn = syntax.native.get(i.op) if i.illegal or syntax is _ACME else i.mn.lower()
+    if mn is None or branch_wraps(i):
         return None
     if i.mode in ("impl", "acc"):
-        return i.mn.lower()
-    named = name(i.ref) if i.ref is not None and i.mode != "imm" else None
+        return mn
+    named = name(i.ref)
+    opd = "#" + named if named and i.mode == "imm" else operand_text(i, lambda a: named)
     if syntax is not _ACME:
-        if i.mode in _ZP:
-            named = None
-        elif named:
-            named = syntax.prefix + named
-    opd = operand_text(i, lambda a: named)
-    if syntax is DIALECTS["64tass"]:
         opd = opd.replace(",X", ",x").replace(",Y", ",y")
-    size = ""
-    if syntax is _ACME and named is not None and i.ref < 0x100:
-        size = "+1" if i.mode in _ZP else "+2" if i.mode in _ABS or i.mode == "ind" else ""
-    return "%s%s %s" % (i.mn.lower(), size, opd)
+    if i.mode in _ZP and named and (syntax is _ACME or i.mode in _SHORT and i.ref in body):
+        return syntax.narrow % (mn, opd)
+    word = i.mode in _ABS or i.mode == "ind"
+    if (
+        word
+        and i.ref < 0x100
+        and (named if syntax is _ACME else (i.mn, _LONG.get(i.mode)) in _FORMS)
+    ):
+        return syntax.wide % (mn, opd)
+    return "%s %s" % (mn, opd)
 
 
-def _row(lst, row, namer, syntax, notes):
+def _row(lst, row, name, syntax, notes, body):
     extra = note_text(lst, row.pc) if notes else []
     code = None
     if row.kind == "insn":
         i = lst.insns[row.pc]
-        code = _insn(i, namer(i), syntax)
+        code = _insn(i, name(i), syntax, body)
         if notes:
             extra = comments(lst, i) + extra
         if code is None:
@@ -108,9 +172,9 @@ def _blocks(lst, rows, dialect, syntax):
         if dialect == "ca65":
             if end is not None and org > end:
                 yield ".res %d, $00" % (org - end)
-            yield ".org $%04X" % pc
+            yield syntax.origin % pc
         else:
-            yield "* = $%04X" % org
+            yield syntax.origin % org
             if org != pc:
                 yield syntax.logical % pc
         yield from rows[pc]
@@ -119,14 +183,20 @@ def _blocks(lst, rows, dialect, syntax):
         end = org + size
 
 
-def source(lst, *, cpu="6510", notes=True, dialect="acme"):
-    """Source for ACME, 64tass, ca65 or Kick Assembler, with copied code at its run address."""
+def source(lst, *, cpu="6510", notes=True, dialect="acme", prefix=None):
+    """Source for ACME, 64tass, ca65 or Kick Assembler, with copied code at its run address and
+    ``prefix`` (default the dialect's) ahead of names."""
     if dialect not in DIALECTS:
         raise ValueError(f"unknown source dialect {dialect!r}")
     syntax = DIALECTS[dialect]
-    namer = Namer(lst)
+    prefix, namer = syntax.prefix if prefix is None else prefix, Namer(lst)
+
+    def prefixed(insn):
+        name = namer(insn)
+        return lambda a: prefix + got if (got := name(a)) else None
+
     blocks = {lo: [] for lo, _ in lst.spans}
-    body, placed, owner = [], set(), {}
+    body, placed, owner, starts = [], set(), {}, {row.pc for row in lst.rows}
     for row in lst.rows:
         if row.pc in blocks:
             body = blocks[row.pc]
@@ -135,9 +205,9 @@ def source(lst, *, cpu="6510", notes=True, dialect="acme"):
                 owner[row.pc + k] = row.pc
         label = lst.labels.get(row.pc)
         if label:
-            body.append(syntax.prefix + label + syntax.suffix)
+            body.append(prefix + label + syntax.suffix)
             placed.add(label)
-        body.append(_row(lst, row, namer, syntax, notes))
+        body.append(_row(lst, row, prefixed, syntax, notes, starts))
     defs = {}
     for a, name in lst.labels.items():
         if name not in placed:
@@ -145,8 +215,8 @@ def source(lst, *, cpu="6510", notes=True, dialect="acme"):
     for base, value in namer.used.items():
         if base not in placed and base not in defs and IDENT.match(base):
             defs[base] = "$%0*X" % (2 if value < 0x100 else 4, value & 0xFFFF)
-    head = ["!cpu %s" % cpu] if syntax is _ACME else []
-    head.extend(f"{syntax.constant}{syntax.prefix}{n} = {v}" for n, v in sorted(defs.items()))
+    head = ["!cpu %s" % cpu if syntax is _ACME else syntax.cpu]
+    head.extend(f"{syntax.constant}{prefix}{n} = {v}" for n, v in sorted(defs.items()))
     return "\n".join([*head, *_blocks(lst, blocks, dialect, syntax)]) + "\n"
 
 

@@ -15,7 +15,7 @@ def _operands(src):
 
 def _values(src):
     """``{name: value}`` of the equates of ``src``."""
-    return {n: int(v, 16) for n, v in re.findall(r"^(?:\.const )?(\w+) = \$(\w+)$", src, re.M)}
+    return {n: int(v, 16) for n, v in re.findall(r"^(?:\.label )?(\w+) = \$(\w+)$", src, re.M)}
 
 
 @pytest.mark.parametrize("dialect", ["acme", "64tass", "ca65", "kickass"])
