@@ -9,14 +9,15 @@ from cloudchaymber.isa import is_read, is_rmw, is_store
 
 from .space import space
 
-__all__ = ["Xref", "io_touched", "xrefs"]
+__all__ = ["Xref", "io_touched", "resolved", "xrefs"]
 
 
 @dataclass(frozen=True)
 class Xref:
     """Instruction ``pc`` refers to ``addr`` as ``kind`` (``call``, ``jump``, ``branch``,
-    ``read``, ``write``, ``rmw``, ``pointer``, ``ref``); ``io`` the register name of an I/O
-    access; ``fact`` whether the oracle's accesses give it."""
+    ``read``, ``write``, ``rmw``, ``pointer``, ``ref``; ``resolved``, ``fall`` and ``apparent``
+    from :func:`~dejennings.graph.callers`); ``io`` the register name of an I/O access;
+    ``fact`` whether the oracle gives it."""
 
     pc: int
     kind: str
@@ -69,6 +70,16 @@ def xrefs(lst, oracle=None):
             for a in addrs:
                 out.add(Xref(pc, kind, a & 0xFFFF, _io(lst, pc, a & 0xFFFF), True))
     return sorted(out, key=lambda x: (x.addr, x.pc, x.kind, x.fact))
+
+
+def resolved(lst):
+    """The resolved computed transfers of ``lst``, ``fact`` those the run took."""
+    observed = lst.oracle.edges if lst.oracle else ()
+    return [
+        Xref(pc, "resolved", to, fact=(pc, to) in observed)
+        for pc, targets in lst.resolved.items()
+        for to in targets
+    ]
 
 
 def io_touched(refs):

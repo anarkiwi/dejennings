@@ -5,8 +5,9 @@ from html import escape
 from json import dumps
 import re
 
+from .graph import successors, walk
 from .render import lines
-from .xref import xrefs
+from .xref import resolved, xrefs
 
 _HEAD = """<!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
@@ -43,10 +44,7 @@ def _link(index, rows, addr, title):
 def _links(lst, index, rows):
     links = defaultdict(list)
     observed = lst.oracle.edges if lst.oracle else ()
-    refs = {(r.pc, r.addr, r.kind): r.fact for r in xrefs(lst)}
-    for pc, targets in lst.resolved.items():
-        for addr in targets:
-            refs[pc, addr, "resolved"] = (pc, addr) in observed
+    refs = {(r.pc, r.addr, r.kind): r.fact for r in (*xrefs(lst), *resolved(lst))}
     for pc, addr in sorted(observed):
         if pc in lst.insns:
             refs[pc, addr, "flow"] = True
@@ -112,20 +110,8 @@ def _calls(lst):
     """Attribute shared code to every reachable caller without entering callees."""
     targets = {p: i.target for p, i in lst.insns.items() if i.mn == "JSR" and i.target is not None}
     roots = set(lst.entries) | set(targets.values())
-    succ = defaultdict(list)
-    for a, b in lst.edges() - lst.unreachable.keys():
-        succ[a].append(b)
-    edges = set()
-    for root in sorted(roots):
-        stack, seen = [root], set()
-        while stack:
-            pc = stack.pop()
-            if pc in seen:
-                continue
-            seen.add(pc)
-            if pc in targets:
-                edges.add((root, targets[pc], pc))
-            stack.extend(succ.get(pc, ()))
+    succ = successors(lst)
+    edges = {(r, targets[pc], pc) for r in roots for pc in walk(succ, [r]) & targets.keys()}
     return roots, edges
 
 
