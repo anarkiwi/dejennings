@@ -15,7 +15,7 @@ from .render import symbol_index, text
 from .sections import Stage, end_facts, listings, sections
 from .space import SPACES, verified_roms
 
-__version__ = "0.9.0"
+__version__ = "0.10.0"
 
 __all__ = [
     "Copy",

@@ -37,6 +37,8 @@ import dejennings as dj
 img = dj.load("game.prg")                      # PRG, VICE snapshot, dump, PATH@ADDR
 lst = dj.descend(img)                          # entries, banking, resolution, unreachable sides by default
 print(dj.text(lst))
+notes = dj.Project.load("notes.toml")           # names, roles, records and text of the program
+print(dj.source(lst, dialect="kickass", project=notes))  # documented source
 dj.roundtrip(lst)                              # raises unless the ACME source reassembles exactly
 lst = dj.descend(img, oracle=dj.Oracle(executed=..., edges=...), extents=[dj.Extent(...)])
 ```
