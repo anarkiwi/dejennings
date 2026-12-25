@@ -3,7 +3,9 @@ round trip that proves it."""
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from importlib import import_module
+from typing import Mapping
 
 import numpy as np
 from cloudchaymber.isa import ILLEGAL_OPCODES, OPCODES
@@ -47,7 +49,8 @@ _KICK_NATIVE = _native(
 @dataclass(frozen=True)
 class _Syntax:  # pylint: disable=too-many-instance-attributes
     """How an assembler writes what sources use: ``wide`` and ``narrow`` force the size of an
-    operand, ``logical`` and ``end`` enclose copied code."""
+    operand, ``scope`` and ``virtual`` open and close a named scope and a stretch without
+    bytes, ``cycle`` is one arm of a fill's value by position."""
 
     cpu: str
     native: dict
@@ -61,6 +64,14 @@ class _Syntax:  # pylint: disable=too-many-instance-attributes
     logical: str = ""
     end: str = ""
     prefix: str = "dj_"
+    fill: str = ".fill %d, %s"
+    cycle: str = ""
+    repeat: tuple = ()
+    scope: tuple = ()
+    member: str = "_"
+    virtual: tuple = ()
+    text: str = ""
+    encoding: Mapping = field(default_factory=dict)
 
 
 _ACME = _Syntax(
@@ -73,6 +84,7 @@ _ACME = _Syntax(
     logical="!pseudopc $%04X {",
     end="}",
     prefix="",
+    fill="!fill %d, %s",
 )
 DIALECTS = {
     "acme": _ACME,
@@ -83,6 +95,10 @@ DIALECTS = {
         "%s @b %s",
         logical=".logical $%04X",
         end=".here",
+        repeat=(".rept %d", ".endrept"),
+        scope=("%s .block", ".bend"),
+        member=".",
+        virtual=(".virtual $%04X", ".endv"),
     ),
     "ca65": _Syntax(
         '.setcpu "6502X"',
@@ -90,6 +106,8 @@ DIALECTS = {
         "%s a:%s",
         "%s z:%s",
         origin=".org $%04X",
+        fill=".res %d, %s",
+        repeat=(".repeat %d", ".endrepeat"),
     ),
     "kickass": _Syntax(
         ".cpu _6502",
@@ -101,6 +119,13 @@ DIALECTS = {
         origin="        *=$%04X",
         logical=".pseudopc $%04X {",
         end="}",
+        cycle="mod(i,%d)==%d ? $%02X : (%s)",
+        repeat=(".for (var i=0; i<%d; i++) {", "}"),
+        scope=("%s: {", "}"),
+        member=".",
+        virtual=("        *=$%04X virtual",),
+        text='.text "%s"',
+        encoding={"none": '.encoding "ascii"', "screen": '.encoding "screencode_upper"'},
     ),
 }
 
@@ -183,11 +208,18 @@ def _blocks(lst, rows, dialect, syntax):
         end = org + size
 
 
-def source(lst, *, cpu="6510", notes=True, dialect="acme", prefix=None):
+def source(  # pylint: disable=too-many-arguments,too-many-locals
+    lst, *, cpu="6510", notes=True, dialect="acme", prefix=None, project=None, known=None
+):
     """Source for ACME, 64tass, ca65 or Kick Assembler, with copied code at its run address and
-    ``prefix`` (default the dialect's) ahead of names."""
+    ``prefix`` (default the dialect's) ahead of names; with a ``project``
+    :func:`~dejennings.document.document` writes it."""
     if dialect not in DIALECTS:
         raise ValueError(f"unknown source dialect {dialect!r}")
+    if project is not None:
+        return import_module(".document", __package__).document(
+            lst, project, dialect=dialect, known=known
+        )
     syntax = DIALECTS[dialect]
     prefix, namer = syntax.prefix if prefix is None else prefix, Namer(lst)
 

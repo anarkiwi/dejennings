@@ -71,3 +71,30 @@ notes = dj.Project.load("annotations.toml", "memory.toml")
 lst = dj.descend(img, notes.table("entry"), extents=notes.extents(), names=notes.names())
 problems = notes.check(lst)
 ```
+
+## Documented source
+
+`dj.source(lst, dialect=, project=notes, known=None)` writes the listing with its annotations, for
+every dialect; the bytes stay those of the listing, `dj.roundtrip(lst, text)` proves the ACME one.
+Names are written as given.
+
+- An entry at an instruction gets a comment block and opens a scope up to the next one, in which
+  labels lose the entry's name as prefix (64tass, Kick Assembler); ACME and ca65 names stay whole.
+- An unnamed instruction something refers to is `NAME_1`, `NAME_2`... after its entry
+  (`dejennings.document.numbered`).
+- An operand is a name, a record's field, or an offset from the nearest entry or `[[area]]`.
+- Data are declared text and runs, fills, repeated rows and rows of 16 bytes.
+- Every other name is an equate, under the `[[band]]` it falls in.
+
+Tables of the layout:
+
+| Table | Holds |
+|---|---|
+| `[source]` | `title`, `overview`, and the headings `map`, `instances`, `records`, `constants`, `equates` |
+| `[[band]]` | `start`, `heading`: a group of equates |
+| `[[area]]` | `start`, `end_excl`, `io`: a named stretch its addresses are offsets of; `io` hides from `bank = "ram"` code |
+| `[[map]]` | a memory map: `text`, `image`, `end_excl`, `bands` of `{ start, end_excl, kind, text }`, `kind` one of `code`, `data`, `hw`, `sys` |
+
+`dejennings.document.Known` adds what an analysis found: `names` in place of the project's,
+`immediates` `{pc: name}`, lines `above` and texts `beside` an instruction, `facts`
+`{address: {field: text}}` for fields an entry leaves out, and `patches`.
