@@ -60,7 +60,7 @@ def said(asm, code, **tables):
         ("jsr helper\nat bcs *+2", "helper returned carry set?"),
         ("jsr helper\nat beq *+2", "helper returned zero?"),
         ("jsr helper\ncmp #1\nat beq *+2", "helper->A was $01?"),
-        ("jsr $4000\ncpx #1\nat beq *+2", "helper_$1000->X was $01?"),
+        ("jsr $4000\ncpx #1\nat beq *+2", "$4000->X was $01?"),
         ("lda #1\nat bne *+2", "always taken"),
         ("lda #0\nat bne *+2", "never taken"),
         ("lda (ptr),y\nat beq *+2", "(ptr),Y was zero?"),
@@ -83,6 +83,12 @@ def test_words(asm, code, words):
 def test_a_place_without_a_name():
     prose = Prose(NAMES, {0x1000: "start"}, {})
     assert [prose.place(a) for a in (MODE, 0x0FFF, 0x1010)] == ["mode", "$0FFF", "start_$10"]
+
+
+def test_no_block_names_memory_outside_the_program(asm):
+    code = "lda $1800\nat beq *+2"
+    assert said(asm, code) == "$1800 was zero?"
+    assert said(asm, code, names={"$1800": "flag"}) == "flag was zero?"
 
 
 def test_an_unknown_choice_has_no_words(asm):

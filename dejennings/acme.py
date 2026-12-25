@@ -11,6 +11,7 @@ import numpy as np
 from cloudchaymber.isa import ILLEGAL_OPCODES, OPCODES
 from cloudchaymber.masks import mask
 from jennings.acme import Acme
+from jennings.kickass import Kick
 
 from .decode import CANONICAL, operand_text
 from .labels import IDENT
@@ -260,10 +261,16 @@ def _equate(lst, a, owner):
     return "$%04X" % a
 
 
-def assemble(text, cpu="6510"):
-    """uint8 [65536] of jennings' ACME run over ``text``."""
-    a = Acme([("dejennings", text)], cpu=cpu).run()
-    return np.frombuffer(bytes(a.mem), np.uint8)
+def assemble(text, cpu="6510", dialect="acme"):
+    """uint8 [65536] of jennings' assembler for ``dialect`` run over ``text``."""
+    if dialect == "acme":
+        return np.frombuffer(bytes(Acme([("dejennings", text)], cpu=cpu).run().mem), np.uint8)
+    if dialect == "kickass":
+        start, data = Kick(text, "dejennings").run().image()
+        mem = np.zeros(0x10000, np.uint8)
+        mem[start : start + len(data)] = np.frombuffer(data, np.uint8)
+        return mem
+    raise ValueError("jennings does not assemble dejennings' %s source" % dialect)
 
 
 def differences(got, want, spans=None):
@@ -279,13 +286,13 @@ def differences(got, want, spans=None):
     ]
 
 
-def roundtrip(lst, text=None, image=None):
-    """Assemble ``text`` (default :func:`source` of ``lst``) and raise
+def roundtrip(lst, text=None, image=None, dialect="acme"):
+    """Assemble ``text`` (default :func:`source` of ``lst``), ``"acme"`` or ``"kickass"``, and raise
     :class:`RoundTripError` at the first byte of a span that differs, a copied span's bytes
     compared at its load address, or, given the :class:`~dejennings.load.Image` listed, at the
     first byte it loads that the listing leaves out or changes; returns the text."""
-    text = source(lst) if text is None else text
-    got = assemble(text)
+    text = source(lst, dialect=dialect) if text is None else text
+    got = assemble(text, dialect=dialect)
     for lo, hi in lst.spans:
         org = lst.origins.get(lo, lo)
         diff = np.flatnonzero(got[org : org + hi - lo] != lst.mem[lo:hi])

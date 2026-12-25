@@ -169,7 +169,7 @@ under the bank at the instruction. A name stands for one address (docs/rules.md,
 - `dj.analyse(lst, project, entries=(), *, progress=False)` and `dj.explain(lst, project, names=None, found=None)`:
   what cloudchaymber's analyses add to those annotations, as `dj.source`'s `known`; see
   [annotations.md](annotations.md), *Derived facts*.
-- `dj.source(lst, cpu="6510", notes=True, dialect="acme", prefix=None)` and `dj.roundtrip(lst, text=None, image=None)`: ACME
+- `dj.source(lst, cpu="6510", notes=True, dialect="acme", prefix=None)` and `dj.roundtrip(lst, text=None, image=None, dialect="acme")`: ACME
   source, and its assembly by `jennings.acme.Acme` compared with every span (`RoundTripError`);
   a copied span is `* = $SRC` and a `!pseudopc $DST { }` block, compared at `SRC`. With `image`,
   the `Image` listed, every byte it loads must also be listed with its value.
@@ -191,6 +191,10 @@ under the bank at the instruction. A name stands for one address (docs/rules.md,
 - `dj.data_spans(lst, names=())`: the `[lo, hi)` between instructions, cut at each address of
   `names`; `dj.unnamed(lst, names)`: those that start at none of `names`.
 - `dejennings.info.summary(lst, img, oracle)` and `summary_text`.
+- `dejennings.info.profile(lst, project, lo=0, hi=0x10000, *, noted=("notes",))`: how many of the
+  listed bytes in `[lo, hi)` are `instructions`, `zero` data, and other data `noted` or `bare`: whether
+  its entry has one of the fields `noted`; `spans` are the bare `(lo, hi, bytes, name)`, most
+  bytes first. `profile_text(p, limit=20)` writes it with shares and the first `limit` spans.
 - `dejennings.trace.run_calls(mem, calls, plays, budget, names, quiet)`: calls on jennings'
   6510 with each instruction's text.
 
@@ -322,14 +326,14 @@ hook supplies default address names before `--labels` and `-D`.
 dejennings dis game.prg --source --dialect 64tass > game.asm
 64tass -C -o rebuilt.prg game.asm
 dejennings dis game.prg --source --dialect kickass > game.asm
-java -jar KickAss.jar game.asm
+jennings-kickass game.asm        # or java -jar KickAss.jar game.asm
 dejennings dis game.prg --source --dialect ca65 > game.s
 ca65 -o game.o game.s
 ```
 
 The Python equivalent is `dj.source(lst, dialect="64tass")`. The default
-`acme` supports `--check` and `dj.roundtrip` through jennings. For the other
-dialects export one listing at a time with disjoint load ranges. Names carry a `dj_` prefix to avoid
+`acme` and `kickass` support `--check` and `dj.roundtrip(lst, dialect=)` through jennings. For
+dialects other than `acme` export one listing at a time with disjoint load ranges. Names carry a `dj_` prefix to avoid
 reserved words; `prefix=""` keeps them as given. Undocumented instructions are written as the
 dialect's own mnemonics and absolute operands in the zero page with its size prefix. Opcodes an
 assembler encodes otherwise (`JAM`, most `NOP`s, doubles of others) and wrapping branches are
@@ -347,5 +351,5 @@ SEGMENTS { CODE: load=ALL; }
 
 The first output byte belongs at the lowest load address. CI compares
 each loaded span against the input under all four assemblers. For local
-checks install 64tass, cc65 and Java, set `KICKASS_JAR` to the path to
-KickAss.jar, then run `pytest tests/test_dialects.py`.
+checks install 64tass and cc65, then run `pytest tests/test_dialects.py`; jennings
+assembles the Kick Assembler source.

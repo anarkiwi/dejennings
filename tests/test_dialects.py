@@ -3,7 +3,6 @@
 import os
 import shutil
 import subprocess
-from pathlib import Path
 
 import pytest
 from cloudchaymber.flow.graph import LEN
@@ -17,9 +16,11 @@ DIALECTS = ("64tass", "ca65", "kickass")
 
 
 def verify(dialect, lst, tmp_path, src):
-    """Assemble ``src`` with the real assembler and compare every span of ``lst``."""
+    """Assemble ``src`` with the dialect's assembler and compare every span of ``lst``."""
+    if dialect == "kickass":
+        dj.roundtrip(lst, src, dialect=dialect)
+        return
     (tmp_path / "code.asm").write_text(src)
-    jar = Path(os.environ.get("KICKASS_JAR", "build/KickAss.jar")).resolve()
     cfg = "MEMORY { ALL: start=$0000, size=$10000; } SEGMENTS { CODE: load=ALL; }"
     (tmp_path / "image.cfg").write_text(cfg)
     commands = {
@@ -28,11 +29,10 @@ def verify(dialect, lst, tmp_path, src):
             ["ca65", "-o", "code.o", "code.asm"],
             ["ld65", "-C", "image.cfg", "-o", "image.bin", "code.o"],
         ],
-        "kickass": [["java", "-jar", str(jar), "code.asm", "-binfile", "-o", "image.bin"]],
     }
     for cmd in commands[dialect]:
-        if not shutil.which(cmd[0]) or dialect == "kickass" and not jar.is_file():
-            if os.environ.get("KICKASS_JAR"):
+        if not shutil.which(cmd[0]):
+            if os.environ.get("DIALECT_VERIFIERS"):
                 pytest.fail(f"missing {dialect} verifier")
             pytest.skip(f"install {dialect} verifier or run docker/Dockerfile")
         subprocess.run(cmd, cwd=tmp_path, check=True, timeout=30)
@@ -91,7 +91,8 @@ def test_cli_selects_source_dialect(asm, tmp_path, capsys):
     assert main([*args, "--source"]) == 0
     assert "//" in capsys.readouterr().out
     assert main(args) == 1
-    assert main([*args, "--source", "--check"]) == 1
+    assert main([*args, "--source", "--check"]) == 0
+    assert main([*args[:-1], "ca65", "--source", "--check"]) == 1
     with pytest.raises(ValueError, match="unknown source dialect"):
         dj.source(dj.linear(img), dialect="other")
 
@@ -103,3 +104,14 @@ def test_shared_load_ranges(asm, capsys, tmp_path):
     args = ["dis", str(p), "--copy", "0801:4000+3", "--copy", "0801:5000+3", "--source"]
     assert main([*args, "--dialect", "ca65"]) == 1
     assert "non-overlapping load ranges" in capsys.readouterr().err
+
+
+def test_roundtrip_reads_the_dialect_it_is_given():
+    img = dj.load_bytes(bytes.fromhex("EA 60"), base=0x1000)
+    lst = dj.linear(img)
+    text = dj.roundtrip(lst, image=img, dialect="kickass")
+    assert text == dj.source(lst, dialect="kickass")
+    with pytest.raises(dj.RoundTripError, match=r"\$1001 assembles to \$EA"):
+        dj.roundtrip(lst, text.replace("rts", "nop"), dialect="kickass")
+    with pytest.raises(ValueError, match="ca65"):
+        dj.roundtrip(lst, dialect="ca65")
