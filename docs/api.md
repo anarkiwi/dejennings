@@ -177,9 +177,20 @@ under the bank at the instruction. A name stands for one address (docs/rules.md,
   `((offset, value), ...)` and `captures` `((name, offset, width), ...)`; `Match.u8(k)` and
   `u16(k)` read at `addr + k`. `buf` is not compared.
 - `dejennings.xref.xrefs(lst, oracle=None)`: `Xref(pc, kind, addr, io, fact)`.
+- `dj.callers(lst)`: `{address: [Xref]}`, what leads or refers to each address: `xrefs`' kinds,
+  `resolved` (a computed transfer), `fall` (the instruction that runs on into it) and `apparent`
+  (a data byte that, read as a documented instruction, names it in a word or as a branch).
+- `dj.reachable(lst, roots)`: the instruction starts reached from `roots` over successors, calls
+  and resolved transfers, not over sides proven unreachable. `dejennings.graph.walk(succ, roots)`
+  is the same walk over any `{node: [next]}`.
+- `dj.data_spans(lst, names=())`: the `[lo, hi)` between instructions, cut at each address of
+  `names`; `dj.unnamed(lst, names)`: those that start at none of `names`.
 - `dejennings.info.summary(lst, img, oracle)` and `summary_text`.
 - `dejennings.trace.run_calls(mem, calls, plays, budget, names, quiet)`: calls on jennings'
   6510 with each instruction's text.
+
+`callers` and `reachable` count overlapping starts. For the rendered instructions alone, give
+them `dataclasses.replace(lst, insns=lst.primary(), overlaps={})`.
 
 ## Moving names between builds
 
