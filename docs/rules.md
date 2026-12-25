@@ -120,7 +120,8 @@ first byte no primary holds renders as data with its label.
 
 - An instruction row for each primary start that ends inside its span; one that its span cuts
   (at `$FFFF` or a segment end) is a `cut` row of its bytes.
-- Extent rows: one per `stride` bytes (`bytes`) or per word.
+- Extent rows: one per `stride` bytes (`bytes`) or per word, ending early at an instruction: code
+  that ran inside a table is listed as code, and the rest of its row as data.
 - Data rows: up to 8 bytes, or 32 printable ones, split at labels, extents, instructions and
   changes between printable and other bytes.
 
