@@ -227,6 +227,21 @@ def test_extents_render_rows_and_seed_entries(asm):
     dj.roundtrip(lst)
 
 
+def test_code_that_ran_inside_a_table_is_listed(asm):
+    """Two voice blocks of code and operands, indexed as one table of the block's stride."""
+    block = " lda #1\n sta $d400\n !byte 9,8\n"
+    img, sym = asm("* = $1000\nstart jmp code\ntab !byte 7\ncode" + block + block + " rts\n")
+    img.entry(sym["start"], "init")
+    ran = {sym["start"]} | {sym["code"] + k for k in (0, 2, 7, 9)}
+    table = dj.Extent(sym["tab"], sym["tab"] + 15, 7)
+    lst = dj.descend(img, oracle=Oracle(executed=frozenset(ran)), extents=[table])
+    assert ran <= {r.pc for r in lst.rows if r.kind == "insn"}
+    rows = [(r.pc, r.n) for r in lst.rows if r.kind == "extent"]
+    assert rows == [(sym["tab"] + 7 * k, 1) for k in range(3)]
+    assert sum(r.n for r in lst.rows) == img.loaded().sum()
+    dj.roundtrip(lst)
+
+
 def test_oracle_accesses_class_data_and_forms(asm):
     img, sym = asm("* = $1000\nstart lda tab\n rts\ntab !byte 7\n")
     img.entry(sym["start"], "init")

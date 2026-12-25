@@ -139,7 +139,8 @@ def _unique_names(names, whys, inside, labeler, extents, owner, primary_set):
 
 def rows(m, spans, primary, labels, extents):
     """The rows of ``spans``: an instruction at each primary start that ends in its span,
-    an extent's rows of its stride, else data rows split at labels and printable runs."""
+    an extent's rows of its stride, cut at a primary start, else data rows split at labels and
+    printable runs."""
     starts = np.zeros(0x10000, bool)
     starts[list(primary)] = True
     sizes = dict(primary)
@@ -164,6 +165,7 @@ def rows(m, spans, primary, labels, extents):
                 e = extents[k]
                 step = max(1, e.stride if e.kind == "bytes" else 2)
                 n = min(step, e.end - a, hi - a)
+                n = next((j for j in range(1, n) if starts[a + j]), n)
                 out.append(Row(a, n, "extent", k))
                 a += n
                 continue
