@@ -10,13 +10,16 @@ from jennings.image import read_labels
 _FIELDS = re.compile(r'(\w+)=("[^"]*"|[^,]*)')
 
 
-def _ld65(lines):
-    scopes, labels = {}, []
+def _rows(lines, kinds):
     for line in lines:
         kind, _, fields = line.partition("\t")
-        if kind not in ("scope", "sym"):
-            continue
-        row = {k: v.strip('"') for k, v in _FIELDS.findall(fields)}
+        if kind in kinds:
+            yield kind, {k: v.strip('"') for k, v in _FIELDS.findall(fields)}
+
+
+def _ld65(lines):
+    scopes, labels = {}, []
+    for kind, row in _rows(lines, ("scope", "sym")):
         if kind == "scope":
             scopes[row["id"]] = row
         elif row.get("type") == "lab" and "val" in row:
@@ -64,3 +67,27 @@ def read_names(source):
     except (KeyError, ValueError, csv.Error) as exc:
         raise ValueError("invalid debug symbols: %s" % exc) from exc
     return {n: next(iter(a)) for n, a in values.items() if len(a) == 1}
+
+
+def read_lines(path):
+    """Yield (address, source path, line) for each span of each line in an ld65 debug file.
+
+    Source paths are resolved against the debug file's directory. A line without a span
+    assembled no bytes and is skipped."""
+    path = Path(path)
+    tables = defaultdict(dict)
+    for kind, row in _rows(
+        path.read_text(encoding="latin-1").splitlines(), ("seg", "file", "line", "span")
+    ):
+        tables[kind][row.get("id")] = row
+    try:
+        for row in tables["line"].values():
+            if "span" not in row:
+                continue
+            source = (path.parent / tables["file"][row["file"]]["name"]).resolve()
+            for key in row["span"].split("+"):
+                span = tables["span"][key]
+                base = int(tables["seg"][span["seg"]]["start"], 0)
+                yield base + int(span["start"], 0), source, int(row["line"])
+    except (KeyError, ValueError) as exc:
+        raise ValueError("invalid debug symbols: %s" % exc) from exc
