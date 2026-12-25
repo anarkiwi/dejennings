@@ -44,6 +44,7 @@ lst = dj.descend(img, oracle=dj.Oracle(executed=..., edges=...), extents=[dj.Ext
 ## Documentation
 
 - [docs/api.md](docs/api.md): the Python API, its types and the CLI.
+- [docs/annotations.md](docs/annotations.md): names, notes, records and checks of a program as TOML.
 - [docs/rules.md](docs/rules.md): how descent, banking, overlaps, data rows and ACME source are decided.
 - [docs/design.md](docs/design.md): place in the stack, what each consumer's own disassembler
   maps to, and the gaps in cloudchaymber and vagrant-moses.

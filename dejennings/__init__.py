@@ -10,6 +10,7 @@ from .patterns import Match, Pattern, find
 from .linear import linear
 from .load import Image, LoadError, load, load_bytes
 from .model import Copy, Extent, Insn, Klass, Listing, Oracle, Row
+from .project import Project
 from .render import symbol_index, text
 from .sections import Stage, end_facts, listings, sections
 from .space import SPACES, verified_roms
@@ -27,6 +28,7 @@ __all__ = [
     "Match",
     "Oracle",
     "Pattern",
+    "Project",
     "RoundTripError",
     "Row",
     "SPACES",

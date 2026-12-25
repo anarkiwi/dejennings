@@ -164,6 +164,7 @@ under the bank at the instruction. A name stands for one address (docs/rules.md,
   label and symbol): `CODE`, `DATA`, and outside the spans `HW` (register, port, vector) or
   `KERN`, `BASIC`, `ROM` (a ROM routine).
 - `dj.insn_text(mem, pc, labels=None, upper=False)`: py65's `instruction_at` text.
+- `dj.Project.load(*paths)`: a program's annotations; see [annotations.md](annotations.md).
 - `dj.source(lst, cpu="6510", notes=True)` and `dj.roundtrip(lst, text=None, image=None)`: ACME
   source, and its assembly by `jennings.acme.Acme` compared with every span (`RoundTripError`);
   a copied span is `* = $SRC` and a `!pseudopc $DST { }` block, compared at `SRC`. With `image`,
