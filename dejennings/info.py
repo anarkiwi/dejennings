@@ -1,14 +1,16 @@
 """A listing's summary: segments, entries, code and data bytes, I/O touched, self-modified
-sites, interrupt vectors installed, unresolved transfers and unreachable branch sides."""
+sites, interrupt vectors installed, unresolved transfers and unreachable branch sides; and its
+profile: how much of it is code, zeros and documented data."""
 
 from __future__ import annotations
 
 import numpy as np
 
+from .graph import data_spans
 from .model import Klass, note_text
 from .xref import io_touched, xrefs
 
-__all__ = ["summary", "summary_text"]
+__all__ = ["profile", "profile_text", "summary", "summary_text"]
 
 
 def summary(lst, img=None, oracle=None):
@@ -76,3 +78,44 @@ def summary_text(s):
     for a, n in s["rom"].items():
         out.append("rom       %s %s" % (a, n or ""))
     return "\n".join(out) + "\n"
+
+
+def profile(lst, project, lo=0, hi=0x10000, *, noted=("notes",)):
+    """How the bytes that ``lst`` lists in ``[lo, hi)`` divide: ``instructions``, ``zero`` data,
+    and the other data bytes ``noted`` or ``bare`` by whether their span, cut at the entries of
+    ``project``, starts at one with a field of ``noted``. ``spans`` are the bare
+    ``(lo, hi, bytes, name)``, most bytes first."""
+    total = sum(max(0, min(end, hi) - max(start, lo)) for start, end in lst.spans)
+    data = filled = 0
+    bare = []
+    for start, end in data_spans(lst, project.entries):
+        first, last = max(start, lo), min(end, hi)
+        if first >= last:
+            continue
+        held = int(np.count_nonzero(lst.mem[first:last]))
+        data, filled = data + last - first, filled + held
+        entry = project.entries.get(start, {})
+        if held and not entry.keys() & set(noted):
+            bare.append((first, last, held, entry.get("name", "")))
+    without = sum(held for _, _, held, _ in bare)
+    return {
+        "instructions": total - data,
+        "zero": data - filled,
+        "noted": filled - without,
+        "bare": without,
+        "spans": sorted(bare, key=lambda span: -span[2]),
+    }
+
+
+def profile_text(p, limit=20):
+    """:func:`profile` as aligned text lines, with the first ``limit`` bare spans."""
+    sorts = {
+        "instructions": "instructions",
+        "zero": "zero data",
+        "noted": "data with notes",
+        "bare": "data without notes",
+    }
+    total = sum(p[sort] for sort in sorts) or 1
+    out = ["%6d B %5.1f%%  %s" % (p[k], 100 * p[k] / total, text) for k, text in sorts.items()]
+    out += ["  $%04X-$%04X %5d B  %s" % (a, b - 1, n, name) for a, b, n, name in p["spans"][:limit]]
+    return "\n".join(line.rstrip() for line in out) + "\n"

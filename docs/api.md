@@ -191,6 +191,10 @@ under the bank at the instruction. A name stands for one address (docs/rules.md,
 - `dj.data_spans(lst, names=())`: the `[lo, hi)` between instructions, cut at each address of
   `names`; `dj.unnamed(lst, names)`: those that start at none of `names`.
 - `dejennings.info.summary(lst, img, oracle)` and `summary_text`.
+- `dejennings.info.profile(lst, project, lo=0, hi=0x10000, *, noted=("notes",))`: how many of the
+  listed bytes in `[lo, hi)` are `instructions`, `zero` data, and other data `noted` or `bare`: whether
+  its entry has one of the fields `noted`; `spans` are the bare `(lo, hi, bytes, name)`, most
+  bytes first. `profile_text(p, limit=20)` writes it with shares and the first `limit` spans.
 - `dejennings.trace.run_calls(mem, calls, plays, budget, names, quiet)`: calls on jennings'
   6510 with each instruction's text.
 
