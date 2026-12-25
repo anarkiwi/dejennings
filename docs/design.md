@@ -32,6 +32,7 @@ primitives: `flow.graph.LEN`/`STOPS`/`successors`/`return_edges`/`instruction_by
 | `labels` | the naming hook, symbol-file readers |
 | `render`, `acme` | text and the symbol index; source, `roundtrip` and `differences` |
 | `carry` | `carry`, `agree`: two builds aligned by opcode stream |
+| `project` | `Project`: annotation tables as names, extents and prose, and their checks |
 | `patterns` | `find`: masked byte patterns with byte and word captures |
 | `graph` | inbound edges (`callers`), `reachable`, `data_spans` and `unnamed` |
 | `xref`, `info`, `trace`, `cli` | cross references, the summary, traced calls, the CLI |
