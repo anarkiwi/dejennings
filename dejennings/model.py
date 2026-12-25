@@ -3,7 +3,8 @@ the listing (fields in docs/api.md)."""
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+import json
+from dataclasses import dataclass, field, replace
 from enum import IntFlag
 from typing import Mapping
 
@@ -63,6 +64,34 @@ class Oracle:
         """bool [65536]: the bytes any access loads."""
         return _mask(at for (_, store), at in self.accesses.items() if not store)
 
+    def to_json(self):
+        """The facts as sorted plain JSON values, empty fields left out: what
+        :func:`dejennings.cli.oracle_from_json` reads."""
+        out = {
+            "executed": sorted(map(int, self.executed)),
+            "edges": sorted([int(a), int(b)] for a, b in self.edges),
+            "fetches": {str(a): sorted(map(int, self.fetches[a])) for a in sorted(self.fetches)},
+            "accesses": [
+                [int(pc), bool(store), sorted(map(int, self.accesses[pc, store]))]
+                for pc, store in sorted(self.accesses)
+            ],
+            "entries": sorted(map(int, self.entries)),
+            "entry_kinds": {str(a): self.entry_kinds[a] for a in sorted(self.entry_kinds)},
+        }
+        return {name: values for name, values in out.items() if values}
+
+    def dumps(self, per_line=16):
+        """:meth:`to_json` as JSON text with ``per_line`` values a line."""
+        parts = []
+        for name, values in self.to_json().items():
+            items, ends = [json.dumps(v) for v in values], "[]"
+            if isinstance(values, dict):
+                items = ["%s: %s" % kv for kv in zip(items, map(json.dumps, values.values()))]
+                ends = "{}"
+            rows = (", ".join(items[k : k + per_line]) for k in range(0, len(items), per_line))
+            parts.append('"%s": %s\n%s\n%s' % (name, ends[0], ",\n".join(rows), ends[1]))
+        return "{\n" + ",\n".join(parts) + "\n}\n"
+
 
 @dataclass(frozen=True)
 class Extent:
@@ -96,6 +125,23 @@ class Extent:
         at = np.arange(self.start, self.end - 1, 2)
         words = mem[at].astype(np.int64) | mem[at + 1].astype(np.int64) << 8
         return ((words + (self.kind == "rts")) & 0xFFFF).tolist()
+
+    def split(self, names):
+        """The extent cut at each address of ``names`` inside it, between words where it holds
+        words; the first piece keeps the name."""
+        step = 1 if self.kind in ("bytes", "split") else 2
+        cuts = {a for a in names if self.start < a < self.end and not (a - self.start) % step}
+        bounds = [self.start, *sorted(cuts), self.end]
+        return [
+            replace(
+                self,
+                start=lo,
+                end=hi,
+                name=self.name if lo == self.start else None,
+                high=None if self.high is None else self.high + lo - self.start,
+            )
+            for lo, hi in zip(bounds, bounds[1:])
+        ]
 
 
 @dataclass(frozen=True)
@@ -244,6 +290,13 @@ class Listing:  # pylint: disable=too-many-instance-attributes
         for t, gs in self.resolved.items():
             succ.setdefault(t, []).extend(gs)
         return succ
+
+    def load_address(self, addr):
+        """Where the byte listed at ``addr`` was loaded: ``addr`` outside a copied span."""
+        for lo, hi in self.spans:
+            if lo <= addr < hi:
+                return addr - lo + self.origins.get(lo, lo)
+        return addr
 
     def line_of(self, pc):
         """The 1-based row of the instruction at ``pc`` (``None`` if it is not a row)."""

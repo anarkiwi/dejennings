@@ -107,6 +107,15 @@ first byte no primary holds renders as data with its label.
 - Text marks the first row of a copied span `loaded at $SRC`; source assembles it at `src` in a
   `!pseudopc $DST` block, and `roundtrip` compares the bytes at `src` with the run view at `dst`.
 
+## Names
+
+- An identifier stands for one address over the labels inside the spans and the names outside
+  them. The given names outside the spans are taken first, then those inside, then extents' and
+  automatic labels, each group by ascending address; a later claim takes the suffix `_XXXX`, its
+  address.
+- An operand whose hardware name or `NAME+$k` has an identifier the listing gives another address
+  is written in hex.
+
 ## Rows
 
 - An instruction row for each primary start that ends inside its span; one that its span cuts

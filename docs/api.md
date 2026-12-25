@@ -84,12 +84,16 @@ otherwise an entry is `dynamic`). The shapes of awhbitahl's facts, as plain data
 reads it from JSON: `{"executed": [...], "edges": [[pc, next]], "fetches": {"addr": [values]},
 "accesses": [[pc, store, [addresses]]], "entries": [...], "entry_kinds": {"pc": kind}}` (`dejennings.cli.oracle_from_json`).
 
+`Oracle.to_json()` is the inverse, sorted and without empty fields; `Oracle.dumps(per_line=16)`
+is it as JSON text of `per_line` values a line, equal for equal facts: a file to commit.
+
 ### Extent
 
 `dj.Extent(start, end, stride=1, name=None, kind="bytes", high=None)`: `bytes` (rows of
 `stride`), `words`, `code` (words that are code pointers: entries), `rts` (pointers minus one),
 `vector`, `split` (low bytes at `start`, high bytes at `high`). Extent bytes are never decoded
-statically. The CLI reads a JSON list of these fields.
+statically. The CLI reads a JSON list of these fields. `Extent.split(names)` cuts it at each
+address of `names` inside it (between words, where it holds words), so that every name gets a row.
 
 ### Copy
 
@@ -123,7 +127,8 @@ statically. The CLI reads a JSON list of these fields.
 
 Methods: `starts()` (bool mask), `primary()`, `code_bytes()` (cloudchaymber
 `instruction_bytes`, sized by fetched forms), `edges(calls=False, returns=False)`, `exits(entry)`,
-`line_of(pc)`, `lines()` (`[[row, pc]]`), `counts()`.
+`line_of(pc)`, `lines()` (`[[row, pc]]`), `counts()`, `load_address(addr)` (where the byte
+listed at `addr` was loaded: elsewhere only in a copied span).
 
 `edges()` is `{(pc, next)}`: each instruction's static successors (a `JSR` falls through to its
 return site; both branch sides, a proven-unreachable side's target undecoded) and resolved
@@ -147,16 +152,25 @@ LOADED`, `UNKNOWN` = 0.
 (`INIT`/`PLAY`/`SYS`/`SLOT_XXXX`/`IRQ_XXXX`, `smc_XXXX`, `DXXXX`, `LXXXX`). `dejennings.labels.read_symbols`
 reads ACME symbol lists, ld65 `-Ln` and `name = $value` files. Hardware registers (with
 mirrors as `NAME+$k`), the CPU port, vectors and KERNAL entries are named from vagrant-moses
-under the bank at the instruction.
+under the bank at the instruction. A name stands for one address (docs/rules.md, *Names*):
+`Listing.labels` and `Listing.names` hold the names as made unique.
 
 ## Output
 
-- `dj.text(lst, bytes_column=True, comments_column=True)`: `ADDR  BYTES  LABEL: TEXT  ; notes`,
-  upper-case hex.
+- `dj.text(lst, bytes_column=True, comments_column=True, before=None, label_width=None)`:
+  `ADDR  BYTES  LABEL: TEXT  ; notes`, upper-case hex. `before(row)` gives lines to put ahead of
+  a `Row` (block comments, banners); a label longer than `label_width` gets a line of its own.
+- `dj.symbol_index(lst, names=None)`: `$ADDR  KIND NAME` per name, by address (default: every
+  label and symbol): `CODE`, `DATA`, and outside the spans `HW` (register, port, vector) or
+  `KERN`, `BASIC`, `ROM` (a ROM routine).
 - `dj.insn_text(mem, pc, labels=None, upper=False)`: py65's `instruction_at` text.
-- `dj.source(lst, cpu="6510", notes=True)` and `dj.roundtrip(lst, text=None)`: ACME source, and
-  its assembly by `jennings.acme.Acme` compared with every span (`RoundTripError`); a copied span
-  is `* = $SRC` and a `!pseudopc $DST { }` block, compared at `SRC`.
+- `dj.source(lst, cpu="6510", notes=True)` and `dj.roundtrip(lst, text=None, image=None)`: ACME
+  source, and its assembly by `jennings.acme.Acme` compared with every span (`RoundTripError`);
+  a copied span is `* = $SRC` and a `!pseudopc $DST { }` block, compared at `SRC`. With `image`,
+  the `Image` listed, every byte it loads must also be listed with its value.
+- `dj.differences(got, want, spans=None)`: `[(address, got, want)]` where two `Image`s differ,
+  `None` for a byte one does not load, in `spans` or in all either loads. An external
+  assembler's PRG is `dj.load_bytes(prg, kind="prg")`.
 - `dj.find(mem, pattern, lo=0, hi=0x10000)`: every `Match(addr, captures, buf)` of `pattern`
   wholly in `[lo, hi)`, ascending and overlapping. `dj.Pattern(spec)` compiles hex literals,
   `??`, `{name}` (a byte) and `{name:w}` (a little-endian word) to `length`, `literals`
@@ -166,6 +180,21 @@ under the bank at the instruction.
 - `dejennings.info.summary(lst, img, oracle)` and `summary_text`.
 - `dejennings.trace.run_calls(mem, calls, plays, budget, names, quiet)`: calls on jennings'
   6510 with each instruction's text.
+
+## Moving names between builds
+
+`dj.carry(old, new, run=1)`: `{old pc: new pc}` of the instructions one global alignment of the
+two opcode streams pairs, in runs of at least `run`. A side is a `Listing` or `(pc, opcode)`
+pairs in stream order, such as those of a listing in another format or for another machine.
+`dj.agree(pairs)`: `{new: old}` for the `(old, new)` pairs that chose each other most often; over
+the operands of paired instructions it places what no instruction starts at.
+
+```python
+code = dj.carry(one, two)
+data = dj.agree((one.insns[p].ref, two.insns[q].ref) for p, q in code.items())
+names = {a: old_names[b] for a, b in data.items() if b in old_names}
+names |= {q: old_names[p] for p, q in code.items() if p in old_names}
+```
 
 ## CLI
 
