@@ -30,7 +30,8 @@ primitives: `flow.graph.LEN`/`STOPS`/`successors`/`return_edges`/`instruction_by
 | `values` | value sets stored to the port and vectors, by `vsa.step` over straight-line code |
 | `build` | primary decodes, byte classes, labels, rows |
 | `labels` | the naming hook, symbol-file readers |
-| `render`, `acme` | text; ACME source and `roundtrip` |
+| `render`, `acme` | text and the symbol index; source, `roundtrip` and `differences` |
+| `carry` | `carry`, `agree`: two builds aligned by opcode stream |
 | `patterns` | `find`: masked byte patterns with byte and word captures |
 | `xref`, `info`, `trace`, `cli` | cross references, the summary, traced calls, the CLI |
 

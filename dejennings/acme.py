@@ -3,22 +3,22 @@ round trip that proves it."""
 
 from __future__ import annotations
 
-import re
 from dataclasses import dataclass
 
 import numpy as np
+from cloudchaymber.masks import mask
 from jennings.acme import Acme
 
 from .decode import operand_text
 from .labels import IDENT
+from .load import Image
 from .model import note_text
 from .render import Namer, _ascii, _plain, branch_wraps, comments
 
-__all__ = ["RoundTripError", "roundtrip", "source"]
+__all__ = ["RoundTripError", "differences", "roundtrip", "source"]
 
 _ZP = frozenset(("zp", "zpx", "zpy", "indx", "indy"))
 _ABS = frozenset(("abs", "absx", "absy"))
-_EXPR = re.compile(r"([A-Za-z_]\w*)\+\$([0-9A-F]+)\Z")
 _INDENT = " " * 8
 
 
@@ -71,14 +71,6 @@ def _insn(i, name, syntax):
     if syntax is _ACME and named is not None and i.ref < 0x100:
         size = "+1" if i.mode in _ZP else "+2" if i.mode in _ABS or i.mode == "ind" else ""
     return "%s%s %s" % (i.mn.lower(), size, opd)
-
-
-def _value(namer_used, name):
-    """The value a used name stands for, its offset taken off a ``NAME+$k`` expression."""
-    m = _EXPR.match(name)
-    if m:
-        return m[1], namer_used[name] - int(m[2], 16)
-    return name, namer_used[name]
 
 
 def _row(lst, row, namer, syntax, notes):
@@ -150,8 +142,7 @@ def source(lst, *, cpu="6510", notes=True, dialect="acme"):
     for a, name in lst.labels.items():
         if name not in placed:
             defs[name] = _equate(lst, a, owner) if syntax is _ACME else "$%04X" % a
-    for name in namer.used:
-        base, value = _value(namer.used, name)
+    for base, value in namer.used.items():
         if base not in placed and base not in defs and IDENT.match(base):
             defs[base] = "$%0*X" % (2 if value < 0x100 else 4, value & 0xFFFF)
     head = ["!cpu %s" % cpu] if syntax is _ACME else []
@@ -173,10 +164,24 @@ def assemble(text, cpu="6510"):
     return np.frombuffer(bytes(a.mem), np.uint8)
 
 
-def roundtrip(lst, text=None):
+def differences(got, want, spans=None):
+    """``[(address, got, want)]`` of the bytes in ``spans`` (default: all either loads) at which
+    two images differ, ``None`` for a byte its image does not load."""
+    a, b = got.loaded(), want.loaded()
+    at = np.flatnonzero(
+        ((a != b) | a & (got.mem != want.mem)) & (True if spans is None else mask(spans))
+    )
+    return [
+        (k, *(int(i.mem[k]) if held[k] else None for i, held in ((got, a), (want, b))))
+        for k in at.tolist()
+    ]
+
+
+def roundtrip(lst, text=None, image=None):
     """Assemble ``text`` (default :func:`source` of ``lst``) and raise
     :class:`RoundTripError` at the first byte of a span that differs, a copied span's bytes
-    compared at its load address; returns the text."""
+    compared at its load address, or, given the :class:`~dejennings.load.Image` listed, at the
+    first byte it loads that the listing leaves out or changes; returns the text."""
     text = source(lst) if text is None else text
     got = assemble(text)
     for lo, hi in lst.spans:
@@ -188,5 +193,13 @@ def roundtrip(lst, text=None):
             raise RoundTripError(
                 "$%04X%s assembles to $%02X, the image holds $%02X"
                 % (lo + k, at, got[org + k], lst.mem[lo + k])
+            )
+    if image is not None:
+        listed = [(lst.load_address(lo), lst.load_address(lo) + hi - lo) for lo, hi in lst.spans]
+        lost = differences(Image(got, listed), image, image.segments)
+        if lost:
+            raise RoundTripError(
+                "%d loaded bytes are not listed as the image holds them, the first at $%04X"
+                % (len(lost), lost[0][0])
             )
     return text

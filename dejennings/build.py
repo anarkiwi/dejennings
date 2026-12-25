@@ -110,26 +110,31 @@ def _whys(m, insns, owner, inside, entries, resolved, extents, names):
     return {a: frozenset(w) for a, w in why.items() if inside[a]}
 
 
-def _labels(whys, names, labeler, extents, owner, primary_set):
-    labels, used = {}, set()
+def _unique_names(names, whys, inside, labeler, extents, owner, primary_set):
+    """``(labels, names)`` with every identifier at one address: the given names of addresses
+    outside the spans first, then those inside, then the labels made here, each group
+    ascending; a later claim to a name takes ``_XXXX``, its address."""
+    used = set()
     ext_names = {e.start: e.name for e in extents if e.name and IDENT.match(e.name)}
 
     def unique(a, name):
-        if name in used:
+        while name in used and IDENT.match(name):
             name = "%s_%04X" % (name, a)
         used.add(name)
         return name
 
-    for a in sorted(whys):
-        name = (
-            names.get(a) or ext_names.get(a) or labeler(a, whys[a]) or default_labeler(a, whys[a])
-        )
-        labels[a] = unique(a, name)
+    given = sorted((a for a in names if names[a]), key=lambda a: (inside[a & 0xFFFF], a))
+    names = {a: unique(a, names[a]) for a in given}
+    labels = {
+        a: names.get(a)
+        or unique(a, ext_names.get(a) or labeler(a, whys[a]) or default_labeler(a, whys[a]))
+        for a in sorted(whys)
+    }
     for a in sorted(labels):
         o = int(owner[a])
         if o >= 0 and o != a and o not in labels and o in primary_set:
-            labels[o] = unique(o, names.get(o) or labeler(o, frozenset({"code"})) or "L%04X" % o)
-    return labels
+            labels[o] = unique(o, labeler(o, frozenset({"code"})) or "L%04X" % o)
+    return labels, names
 
 
 def rows(m, spans, primary, labels, extents):
@@ -209,7 +214,9 @@ def build(
     for lo, hi in spans:
         inside[lo:hi] = True
     whys = _whys(m, insns, owner, inside, entries, resolved, extents, names)
-    labels = _labels(whys, names, labeler or default_labeler, extents, owner, set(primary))
+    labels, names = _unique_names(
+        names, whys, inside, labeler or default_labeler, extents, owner, set(primary)
+    )
     body = rows(m, spans, {pc: insns[pc].size for pc in primary}, labels, extents)
     return Listing(
         mem=m,

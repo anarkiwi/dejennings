@@ -1,18 +1,19 @@
 """dejennings: a 6502/6510 disassembler for the C64: linear sweep and recursive descent,
 byte classes, labels, cross references, text and ACME source that reassembles exactly."""
 
-from .acme import RoundTripError, roundtrip, source
+from .acme import RoundTripError, differences, roundtrip, source
+from .carry import agree, carry
 from .decode import decode, insn_text
 from .descend import descend, rom_listing
 from .patterns import Match, Pattern, find
 from .linear import linear
 from .load import Image, LoadError, load, load_bytes
 from .model import Copy, Extent, Insn, Klass, Listing, Oracle, Row
-from .render import text
+from .render import symbol_index, text
 from .sections import Stage, end_facts, listings, sections
 from .space import SPACES, verified_roms
 
-__version__ = "0.8.1"
+__version__ = "0.9.0"
 
 __all__ = [
     "Copy",
@@ -29,8 +30,11 @@ __all__ = [
     "Row",
     "SPACES",
     "Stage",
+    "agree",
+    "carry",
     "decode",
     "descend",
+    "differences",
     "end_facts",
     "find",
     "insn_text",
@@ -42,6 +46,7 @@ __all__ = [
     "roundtrip",
     "sections",
     "source",
+    "symbol_index",
     "text",
     "verified_roms",
 ]
