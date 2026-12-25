@@ -264,14 +264,16 @@ class Project:
             out.append(line)
         return "\n".join(out)
 
-    def check(self, lst=None, names=None):
+    def check(self, lst=None, names=None, constants=()):
         """What is wrong with the annotations, one line each: their shape and prose, and with
-        ``lst`` its bytes, instructions, callers and unnamed data. ``names`` replaces
+        ``lst`` its bytes, instructions, callers and unnamed data, and which of ``constants``
+        (cloudchaymber's, of its code) a variable cannot hold. ``names`` replaces
         :meth:`names`."""
         names = self.names() if names is None else names
         out = [*self._schema(names)]
         if not out:
             out = [*self._prose(names), *(self._listing(lst) if lst is not None else ())]
+            out += self._impossible(names, constants)
         return out
 
     def _schema(self, names):
@@ -344,6 +346,14 @@ class Project:
                     yield "$%04X.callers: %s stated, %d found" % (a, m[1], n)
         for lo, hi in unnamed(lst, self.entries):
             yield "$%04X-$%04X: data without an entry" % (lo, hi - 1)
+
+    def _impossible(self, names, constants):
+        for c in constants:
+            if not self.holds(c.variable, c.value, c.mask):
+                name = names.get(c.variable, "$%04X" % c.variable) + " & $%02X" % c.mask * (
+                    c.mask != 0xFF
+                )
+                yield "$%04X: #$%02X is no value of %s" % (c.site, c.value, name)
 
 
 def _offset(field):

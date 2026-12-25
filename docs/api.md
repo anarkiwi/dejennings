@@ -166,6 +166,9 @@ under the bank at the instruction. A name stands for one address (docs/rules.md,
 - `dj.insn_text(mem, pc, labels=None, upper=False)`: py65's `instruction_at` text.
 - `dj.Project.load(*paths)`: a program's annotations, and `dj.source(lst, project=notes, known=None)`:
   source documented with them; see [annotations.md](annotations.md).
+- `dj.analyse(lst, project, entries=(), *, progress=False)` and `dj.explain(lst, project, names=None, found=None)`:
+  what cloudchaymber's analyses add to those annotations, as `dj.source`'s `known`; see
+  [annotations.md](annotations.md), *Derived facts*.
 - `dj.source(lst, cpu="6510", notes=True, dialect="acme", prefix=None)` and `dj.roundtrip(lst, text=None, image=None)`: ACME
   source, and its assembly by `jennings.acme.Acme` compared with every span (`RoundTripError`);
   a copied span is `* = $SRC` and a `!pseudopc $DST { }` block, compared at `SRC`. With `image`,
