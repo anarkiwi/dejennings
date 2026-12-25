@@ -104,7 +104,7 @@ def explain(lst, project, names=None, found=None):
     patches, code = found or analyse(lst, project)
     insns, enums = lst.primary(), project.value_names()
     blocks = {a: e["name"] for a, e in project.entries.items() if a in insns and "name" in e}
-    prose = Prose(names, blocks, enums)
+    prose = Prose(names, blocks, enums, lst.spans)
     tests = {pc: code.branch(pc) for pc in code.starts if code.role(pc).ctrl[0] == "br"}
     beside = {pc: prose.test(of[0]) for pc, of in tests.items() if len(of) == 1}
     beside |= {pc: body["condition"] for pc, body in project.table("branch").items()}
@@ -177,15 +177,15 @@ def _complex(expr):
 
 class Prose:
     """Words for cloudchaymber's conditions: ``names`` ``{address: name}``, ``blocks`` those that
-    name what follows them too, ``enums`` ``{variable: {value: name}}``."""
+    name what follows them in ``spans`` too, ``enums`` ``{variable: {value: name}}``."""
 
-    def __init__(self, names, blocks, enums):
-        self.names, self.blocks, self.enums = names, blocks, enums
+    def __init__(self, names, blocks, enums, spans=((0, 0x10000),)):
+        self.names, self.blocks, self.enums, self.spans = names, blocks, enums, spans
         self.starts = sorted(blocks)
 
     def place(self, a):
         """The name of ``a``, else its offset in the block before it, else its address."""
-        k = bisect_right(self.starts, a)
+        k = any(lo <= a < hi for lo, hi in self.spans) and bisect_right(self.starts, a)
         if a in self.names or not k:
             return self.names.get(a, "$%04X" % a)
         return "%s_$%X" % (self.blocks[self.starts[k - 1]], a - self.starts[k - 1])

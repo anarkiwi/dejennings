@@ -289,6 +289,14 @@ def test_inline_comment_stands_above_its_instruction(notes, lst):
     assert src[src.index("cmp #$02 // $1003") - 1] == "// is it on"
 
 
+def test_a_remark_stands_beside_its_instruction(notes, lst):
+    raw = notes.raw | {"beside": {"$1003": "is it on", "$1012": "unseen"}}
+    known = Known(beside={0x1003: ["asked once"]})
+    src = lines(dj.source(lst, dialect="kickass", project=Project(raw), known=known))
+    assert "cmp #$02 // $1003 is it on asked once" in src
+    assert "$1012: beside names no instruction" in Project(raw).check(lst)
+
+
 @pytest.mark.parametrize("dialect", ["acme", *DIALECTS])
 def test_a_record_over_code_names_its_address_once(notes, lst, dialect):
     src = dj.source(lst, dialect=dialect, project=notes)

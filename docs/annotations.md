@@ -29,6 +29,7 @@ value_names = { "$01" = "EDIT", "$02" = "PLAY" }
 | `[byte_runs."$A"]` | `runs` of `{ byte, count }` or `{ bytes, reps }` |
 | `[imm."$PC"]` | `name` of the constant an immediate operand holds |
 | `[branch."$PC"]` | `condition` in words |
+| `[beside]` | `"$PC" = "text"` after the instruction on its line: what an address stands for where one name does not do, a remark |
 | `[smc_dispatch."$PC"]`, `[smc_branch."$PC"]`, `[smc_opcode."$PC"]` | a patched instruction: `patch_sources`, `targets` of `{ addr, name, context }`, `description`, `candidate_opcodes`, `current_mnem`, `inconclusive` |
 | `[struct.NAME]` | `size`, `fields` of `{ offset, name, size, comment, bit_layout }`; a bit field is `{ bit = 7 }` or `{ bits = "3..0" }` with `name`, `meaning` |
 | `[[segment]]` | `start`, `end_excl`, `name`, `element_size`, `comment`, `struct`, `container = { name, size, element_count }`, or `instances`: names of records laid over other bytes one after another |

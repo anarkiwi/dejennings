@@ -179,7 +179,7 @@ class _Document:  # pylint: disable=too-many-instance-attributes
         self.names = numbered(lst, self.given, starts, self.refs)
         self.starts = sorted(starts)
         self.titled, self.encoding = frozenset(starts), None
-        self.inline = project.inline()
+        self.inline, self.said = project.inline(), project.table("beside")
         self.sorted_names = sorted(self.names)
         self.annotated = sorted(a for a in self.entries if a in self.names and self._inside(a))
         areas = project.raw.get("area", ())
@@ -645,7 +645,7 @@ class _Document:  # pylint: disable=too-many-instance-attributes
         text = _insn(insn, self._operand(insn, block), syntax, self.code)
         own = self._is_placed(pc) or pc == block and syntax.scope
         label = "" if own else self.local.get(pc) or self.names.get(pc)
-        beside = list(self.known.beside.get(pc, ()))
+        beside = [*filter(None, [self.said.get(pc)]), *self.known.beside.get(pc, ())]
         if text is None:
             text = syntax.byte + " " + ", ".join("$%02X" % b for b in self.lst.mem[pc : insn.end])
             beside.insert(0, _plain(insn))

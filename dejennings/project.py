@@ -36,7 +36,8 @@ PATCHES = ("smc_dispatch", "smc_branch", "smc_opcode")
 KINDS = ("exhaustive", "flagset", "open")
 _FACTS = ("name", "values_kind", "value_names", "inline_comments", "register_inputs", "bank")
 _ENTRIES = ("function", "region")
-_KEYED = (*_ENTRIES, *PATCHES, "names", "entry", "refuted", "text", "byte_runs", "imm", "branch")
+_ADDRESSED = ("names", "entry", "refuted", "text", "byte_runs", "imm", "branch", "beside")
+_KEYED = (*_ENTRIES, *PATCHES, *_ADDRESSED)
 _HEX = re.compile(r"\$([0-9A-Fa-f]{1,4})\Z")
 _REFERENCE = re.compile(r"(?<![0-9A-Za-z$])\$([0-9A-Fa-f]{4}|[0-9A-Fa-f]{2})(?![0-9A-Fa-f])")
 _STATED = r"\b%s\b\s*(?:==|=|:|is set to|is|set to|<-|←|→)\s*\$([0-9A-Fa-f]{1,4})\b"
@@ -327,7 +328,7 @@ class Project:
             data = b"".join(part * n for part, n, _ in runs)
             if bytes(lst.mem[a : a + len(data)]) != data:
                 yield "$%04X: the image does not hold the declared bytes" % a
-        at = {table: self.table(table) for table in ("imm", "branch", *PATCHES)}
+        at = {table: self.table(table) for table in ("imm", "branch", "beside", *PATCHES)}
         for table, given in (at | {"inline_comments": self.inline()}).items():
             for a in sorted(given.keys() - code.keys()):
                 yield "$%04X: %s names no instruction" % (a, table)
