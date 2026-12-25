@@ -16,10 +16,8 @@ from dejennings.cli import main
 DIALECTS = ("64tass", "ca65", "kickass")
 
 
-def _verify(dialect, lst, tmp_path):
-    dj.roundtrip(lst)
-    src = dj.source(lst, dialect=dialect)
-    assert "dj_" in src and ".byte " in src and "lda " in src
+def verify(dialect, lst, tmp_path, src):
+    """Assemble ``src`` with the real assembler and compare every span of ``lst``."""
     (tmp_path / "code.asm").write_text(src)
     jar = Path(os.environ.get("KICKASS_JAR", "build/KickAss.jar")).resolve()
     cfg = "MEMORY { ALL: start=$0000, size=$10000; } SEGMENTS { CODE: load=ALL; }"
@@ -43,7 +41,6 @@ def _verify(dialect, lst, tmp_path):
     for lo, hi in lst.spans:
         pos = lst.origins.get(lo, lo) - base
         assert data[pos : pos + hi - lo] == lst.mem[lo:hi].tobytes()
-    return src
 
 
 @pytest.mark.parametrize("dialect", DIALECTS)
@@ -52,8 +49,15 @@ def test_opcode_encodings(dialect, tmp_path):
     img = dj.Image().place(0x2000, raw)
     lst = dj.linear(img, names={0x1234: "table", 0x34: "cell"})
     assert len(lst.insns) == 512
-    src = _verify(dialect, lst, tmp_path)
-    assert ".byte $AD,$34,$00" in src and "lda dj_table" in src
+    dj.roundtrip(lst)
+    src = dj.source(lst, dialect=dialect)
+    wide = {"64tass": "lda @w dj_cell", "ca65": "lda a:dj_cell", "kickass": "lda.abs dj_cell"}
+    assert "lda dj_table" in src and "lda dj_cell\n" in src and wide[dialect] in src
+    assert "slo dj_table" in src and "lda (dj_cell),y" in src
+    verify(dialect, lst, tmp_path, src)
+    given = dj.source(lst, dialect=dialect, prefix="")
+    assert "lda table" in given and "dj_" not in given
+    verify(dialect, lst, tmp_path, given)
 
 
 @pytest.mark.parametrize("dialect", DIALECTS)
@@ -63,8 +67,20 @@ def test_relocation_and_gaps(dialect, tmp_path, asm):
     img.place(0x0900, b"hello")
     copy = dj.Copy(sym["block"], 0xC000, sym["blockend"] - sym["block"])
     lst = dj.descend(img, copies=[copy])
-    src = _verify(dialect, lst, tmp_path)
-    assert "$C000" in src and "jsr dj_" in src
+    dj.roundtrip(lst)
+    src = dj.source(lst, dialect=dialect)
+    assert "$C000" in src and "jsr dj_" in src and ".byte " in src
+    verify(dialect, lst, tmp_path, src)
+
+
+@pytest.mark.parametrize("dialect", DIALECTS)
+def test_zero_page_code_keeps_its_operand_sizes(dialect, tmp_path):
+    """A label of the source itself in the zero page has no size when first read."""
+    img = dj.load_bytes(bytes.fromhex("A512 AD1200 D0F9 60 00"), base=0x0B)
+    lst = dj.linear(img, names={0x12: "ahead"}, data=[(0x12, 0x13)])
+    src = dj.source(lst, dialect=dialect)
+    assert src.count("dj_ahead") == 3
+    verify(dialect, lst, tmp_path, src)
 
 
 def test_cli_selects_source_dialect(asm, tmp_path, capsys):
