@@ -78,7 +78,8 @@ problems = notes.check(lst)
 ## Documented source
 
 `dj.source(lst, dialect=, project=notes, known=None)` writes the listing with its annotations, for
-every dialect; the bytes stay those of the listing, `dj.roundtrip(lst, text)` proves the ACME one.
+every dialect; the bytes stay those of the listing, `dj.roundtrip(lst, text)` proves the ACME one, and with
+`dialect="kickass"` the Kick Assembler one.
 Names are written as given.
 
 - An entry at an instruction gets a comment block and opens a scope up to the next one, in which

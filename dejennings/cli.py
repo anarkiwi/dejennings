@@ -229,8 +229,10 @@ def _heading(lsts, key):
 def cmd_dis(args, img, names, oracle, extents):
     lsts = _listings(args, img, names, oracle, extents)
     if args.dialect != "acme":
-        if not args.source or args.check:
-            raise CliError("--dialect requires --source and --check requires ACME")
+        if not args.source:
+            raise CliError("--dialect requires --source")
+        if args.check and args.dialect != "kickass":
+            raise CliError("--check requires ACME or Kick Assembler source")
         if len(lsts) != 1:
             raise CliError("export one listing at a time with --dialect")
     if args.html or args.dot:
@@ -247,7 +249,7 @@ def cmd_dis(args, img, names, oracle, extents):
     if args.source:
         for lst in lsts.values():
             if args.check:
-                roundtrip(lst)
+                roundtrip(lst, dialect=args.dialect)
         try:
             sys.stdout.write(sections(lsts, lambda lst: source(lst, dialect=args.dialect)))
         except ValueError as exc:
