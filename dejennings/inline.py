@@ -7,9 +7,7 @@ from cloudchaymber.flow.graph import LEN, return_edges
 from cloudchaymber.flow.semantics import role
 from cloudchaymber.isa import ILLEGAL_OPCODES
 from cloudchaymber.vsa import is_single, step
-from cloudchaymber.vsa.resolve import unknown
-
-from .values import Memory
+from cloudchaymber.vsa.resolve import View, unknown
 
 
 class _Unknown(Exception):
@@ -22,21 +20,20 @@ def _one(mask):
     return mask.bit_length() - 1
 
 
-class _Frame(Memory):
+class _Frame(View):
     """Private zero-page scratch, a logical stack and per-call read-only payloads."""
 
     def __init__(self, st, call, visible):
-        super().__init__(st.constants, st.m)
+        ret = call.pc + 2
+        super().__init__(st.constants, st.m, {0x1FE: 1 << (ret & 255), 0x1FF: 1 << (ret >> 8)})
         self.st, self.visible = st, visible
         self.frames = [(0xFF, call.pc + 3, call.pc + 3)]
         self.stack = False
         self.scans = set()
-        ret = call.pc + 2
-        self.stored = {0x1FE: 1 << (ret & 255), 0x1FF: 1 << (ret >> 8)}
 
     def fork(self):
         branch = copy(self)
-        branch.stored = self.stored.copy()
+        branch.ov = self.ov.copy()
         branch.frames = self.frames.copy()
         branch.scans = self.scans.copy()
         return branch
@@ -50,8 +47,8 @@ class _Frame(Memory):
         )
 
     def byte(self, a):
-        if a in self.stored:
-            return self.stored[a]
+        if a in self.ov:
+            return self.ov[a]
         if a < 0x200 or not self.immutable(a):
             raise _Unknown
         return 1 << int(self.m[a])
@@ -60,7 +57,7 @@ class _Frame(Memory):
         a = _one(addrs)
         if 0x100 <= a < 0x200 and not self.stack:
             raise _Unknown
-        if a not in self.stored:
+        if a not in self.ov:
             for k in reversed(range(len(self.frames))):
                 sp, first, limit = self.frames[k]
                 if first <= a <= limit:
@@ -74,7 +71,7 @@ class _Frame(Memory):
         a = _one(addrs)
         if not (2 <= a < 256 or self.stack and 0x100 <= a < 0x200):
             raise _Unknown
-        self.stored[a] = vals
+        self.ov[a] = vals
 
 
 def _stack(mem, op, pc, sp):
@@ -118,7 +115,7 @@ def _path(mem, pc, regs, pending, sites, transfers, states):
         if op == 0x6C and (sp != 0xFF or mem.m[pc + 2] or mem.m[pc + 1] == 255):
             raise _Unknown
         if info.ctrl[0] in ("br", "jmp", "rts"):
-            key = pc, tuple(regs), frozenset(mem.stored.items()), tuple(mem.frames)
+            key = pc, tuple(regs), frozenset(mem.ov.items()), tuple(mem.frames)
             if key in states:
                 if states[key]:
                     return
