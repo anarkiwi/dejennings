@@ -28,7 +28,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest", "pytest-xdist", "pytest-cov", "pytest-timeout", "build", "black", "pylint", "pysayme>=0.9.0"]
+dev = ["pytest", "pytest-xdist", "pytest-cov", "pytest-timeout", "build", "black", "pylint", "pysayme>=0.15"]
 
 [project.scripts]
 dejennings = "dejennings.cli:main"
@@ -73,15 +73,8 @@ disable = [
 ]
 
 [tool.pysayme]
-roots = ["dejennings", "tests"]
+roots = ["dejennings", "tests", "tools"]
 behaviour = true
-
-[tool.pysayme.ignore-dists]
-pytest = "test runner: tests call it, they do not reimplement it"
-pytest-xdist = "test runner plugin"
-pytest-cov = "test runner plugin"
-pytest-timeout = "test runner plugin"
-build = "packaging tool, never imported"
-black = "formatter, never imported"
-pylint = "linter, never imported"
-pysayme = "the gate itself"
+vectorize = true
+strict-roots = true
+strict-reasons = true
