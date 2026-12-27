@@ -20,7 +20,7 @@ classifiers = [
     "Topic :: Software Development :: Disassemblers",
 ]
 dependencies = [
-    "cloudchaymber>=0.20.0",
+    "cloudchaymber>=0.23.0",
     "jennings>=0.56.0",
     "vagrant-moses>=0.59.0",
     "numpy>=1.23",

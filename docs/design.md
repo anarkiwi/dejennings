@@ -27,7 +27,7 @@ primitives: `flow.graph.LEN`/`STOPS`/`successors`/`return_edges`/`instruction_by
 | `copies` | the run view of copied blocks (`Copy`): placement and rendered spans |
 | `space` | address spaces (C64, 1541, 1571, 1581) from vagrant-moses: regions, I/O, names, ROM names, verified ROMs |
 | `sections` | `Stage`, `listings` keyed by stage, space and ROM code, `sections` text |
-| `values` | value sets stored to the port and vectors, by `vsa.step` over straight-line code |
+| `values` | value sets stored to the port and vectors, by `vsa.resolve.replay` over straight-line code |
 | `build` | primary decodes, byte classes, labels, rows |
 | `labels` | the naming hook, symbol-file readers |
 | `render`, `acme` | text and the symbol index; source, `roundtrip` and `differences` |
@@ -110,7 +110,7 @@ feature. unitracker-* are out of scope.
 ## Gaps
 
 cloudchaymber 0.13.0 has primitives dejennings does not use yet: `frontier.unreachable_static`
-(decoded starts, the stored set declared), `vsa.resolve.replay` (in place of `values.replay`)
+(decoded starts, the stored set declared)
 and `flow.graph.successors(op=)` (in place of a private copy of the image per fetched form).
 Proving any side of a code group unreachable costs cloudchaymber's full range analysis of
 that group (`flow.solve`, native since cloudchaymber 0.16.0), so asking about fewer sides

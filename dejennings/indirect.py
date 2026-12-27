@@ -4,14 +4,13 @@ from copy import copy
 
 from cloudchaymber.isa import ILLEGAL_OPCODES, INDEX_REG
 from cloudchaymber.vsa import TOP8, bits, is_single, step
-from cloudchaymber.vsa.resolve import unknown
-
-from .values import Memory
+from cloudchaymber.vsa.resolve import View, unknown
 
 
-class _Mapped(Memory):
+class _Mapped(View):
     def __init__(self, st, tables):
-        super().__init__(st.loaded & ~tables.written if st.sp.banked else tables.const.copy(), st.m)
+        const = st.loaded & ~tables.written if st.sp.banked else tables.const.copy()
+        super().__init__(const, st.m, {})
         self.const[0x100:0x200] = False
         self.invalid = False
         self.st = st
@@ -44,9 +43,10 @@ class _Mapped(Memory):
         super().store(addrs, vals)
 
     def load(self, addrs):
-        if not is_single(addrs) and addrs >> 0xA000:
-            self.touched = True
-        return super().load(addrs)
+        if is_single(addrs):
+            return super().load(addrs)
+        self.touched |= addrs >> 0xA000 != 0
+        return TOP8
 
 
 def incoming(st, tables, target):
@@ -79,7 +79,7 @@ def _replay(path, mem, regs, split):
             for value in bits(regs[index]).tolist():
                 state, view = list(regs), copy(mem)
                 state[index] = 1 << value
-                view.stored = dict(mem.stored)
+                view.own = False
                 targets, used = _replay(path[k:], view, state, False)
                 found.update(targets)
                 mapped |= used
