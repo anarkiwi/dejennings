@@ -17,7 +17,7 @@ def summary(lst, img=None, oracle=None):
     """The summary of ``lst`` (and the :class:`~dejennings.load.Image` it came from) as a dict
     of plain values."""
     k = lst.klass
-    smc = np.flatnonzero(k & (Klass.SMC_OPCODE | Klass.SMC_OPERAND)).tolist()
+    smc = np.flatnonzero(k & (Klass.SMC_OPCODE | Klass.SMC_OPERAND))
     return {
         "kind": img.kind if img is not None else None,
         "space": lst.space,
@@ -28,7 +28,7 @@ def summary(lst, img=None, oracle=None):
         "overlaps": len(lst.overlaps),
         "bytes": lst.counts(),
         "io": {r: sorted(v) for r, v in sorted(io_touched(xrefs(lst, oracle)).items())},
-        "smc": ["$%04X" % a for a in smc],
+        "smc": np.char.mod("$%04X", smc).tolist(),
         "vectors": {"$%04X" % v: ["$%04X" % t for t in ts] for v, ts in lst.vectors.items()},
         "external": {"$%04X" % pc: ["$%04X" % t, w] for pc, (t, w) in lst.external.items()},
         "resolved": {"$%04X" % t: ["$%04X" % g for g in gs] for t, gs in lst.resolved.items()},
