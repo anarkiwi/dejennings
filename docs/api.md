@@ -61,7 +61,7 @@ DOS ROM, SHA-256 verified by vagrant-moses (`roms.load_roms`, `roms.drive_rom`).
 
 `dj.Stage(index, mem, oracle, pc, cycle=0, end=None, port=$37)`: a stage cut at the first
 execution of a byte the run wrote (stage 0 starts at the run's first PC). `Stage.of(stage,
-index)` reads awhbitahl's `freerun.Stage` by attribute (`pc`, `cycle`, `end`, `facts.starts`,
+index)` reads vagrant-moses' `freerun.Stage` by attribute (`pc`, `cycle`, `end`, `facts.starts`,
 `edges`, `fetches`, `accesses`, `entries`, `state.ram`, `port_data`, `port_dir`) without
 importing it; `listings` takes either. `Stage.image(base=None, written=None)` is its `Image`.
 
