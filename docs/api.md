@@ -253,7 +253,7 @@ raise `LoadError`, which is reported as a usage error:
 | `load(args, loader, path, base, kind)` | IMAGE's `Image` (default `loader(path, base, kind)`); `args` holds every option |
 | `facts(args, img)` | `(oracle, extents)`: an `Oracle` (or `None`) and `Extent`s, after `--overlay` and `--entry` are in `img`. Its extents add to `--extents`; its oracle and `--facts` exclude each other |
 | `copies(args, img)` | a list of `Copy` the run made of `img` (default `[]`), added to `--copy`'s |
-| `stages(args, img)` | the run's stages (`Stage`s or awhbitahl `freerun.Stage`s; default `[]`): a listing per stage replaces the one listing |
+| `stages(args, img)` | the run's stages (`Stage`s or vagrant-moses `freerun.Stage`s; default `[]`): a listing per stage replaces the one listing |
 | `spaces(args, img)` | `{key: (Image, Oracle or None)}` other address spaces to list (default `{}`) |
 | `notes(args, img)` | `{address: [text]}` (default `{}`): `Listing.notes` of the image's space's listings |
 
