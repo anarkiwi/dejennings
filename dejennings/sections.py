@@ -36,7 +36,7 @@ class Stage:
     def of(cls, stage, index):
         """The :class:`Stage` of a run stage given by attributes: ``pc``, ``cycle``, ``end``,
         ``facts`` (``starts``, ``edges``, ``fetches``, ``accesses``, ``entries``, a list or
-        ``{pc: kind}``) and ``state`` (``ram``, ``port_data``, ``port_dir``), as awhbitahl's
+        ``{pc: kind}``) and ``state`` (``ram``, ``port_data``, ``port_dir``), as vagrant-moses's
         ``freerun.Stage``."""
         f, s = stage.facts, stage.state
         oracle = Oracle(
