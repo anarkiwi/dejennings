@@ -36,7 +36,7 @@ progress=False, space=None, roms=None, copies=(), split_rom=True, vectors=True)`
 `entries` a list or `{address: why}` added to the image's; `inside` `[lo, hi)` bounds static
 decoding (default: the loaded segments); `ports` `{entry: $01}` (default `$37`, `$34` for a
 loaded entry under I/O); `resolvers` are callables
-`(mem, insns, unresolved) -> {transfer: targets}` asked after the oracle and cloudchaymber;
+`(mem, insns, unresolved) -> {transfer: targets}` asked after the oracle and deity-informant-analysis.
 `copies` are `Copy`s the run made (docs/rules.md, *Copies*); `space` overrides the image's
 address space; `roms` `{base: bytes}` checks which executed starts ran from ROM, and
 `split_rom=False` keeps them in the listing (docs/rules.md, *ROM under a run*); `vectors=False`
@@ -80,7 +80,7 @@ same call.
 instruction starts; `edges` `(pc, next)`; `fetches` `{address: values}` the runs fetched as code
 (more than one opcode value is self-modification); `accesses` `{(pc, store): addresses}`;
 `entries` dynamic entries (interrupts), `entry_kinds` `{pc: kind}` naming them (`irq`, `nmi`;
-otherwise an entry is `dynamic`). The shapes of awhbitahl's facts, as plain data. The CLI
+otherwise an entry is `dynamic`). The shapes of deity-informant-evidence's facts, as plain data. The CLI
 reads it from JSON: `{"executed": [...], "edges": [[pc, next]], "fetches": {"addr": [values]},
 "accesses": [[pc, store, [addresses]]], "entries": [...], "entry_kinds": {"pc": kind}}` (`dejennings.cli.oracle_from_json`).
 
@@ -113,7 +113,7 @@ address of `names` inside it (between words, where it holds words), so that ever
 | `entries` | `{address: why}`: given, header, slot, vector installs, oracle, table pointers |
 | `resolved`, `facts` | `{transfer: targets}` of computed transfers; the `(transfer, target)` the oracle gave |
 | `unresolved` | computed transfers without a target |
-| `unreachable` | `{(branch, target): why}` sides cloudchaymber proves unreachable, left undecoded |
+| `unreachable` | `{(branch, target): why}` sides deity-informant-analysis proves unreachable, left undecoded |
 | `external` | `{pc: (target, why)}` transfers not followed: `rom`, `io`, `unloaded` |
 | `bank`, `bank_unknown` | int16 [65536] port low bits per start (-1 unknown, -2 not code); starts reached with several banks |
 | `vectors` | `{vector: targets}` interrupt vectors the code installs |
@@ -125,7 +125,7 @@ address of `names` inside it (between words, where it holds words), so that ever
 | `oracle` | the `Oracle` descent was given |
 | `notes` | `{address: [text]}` comments a front end puts on rows (`dataclasses.replace(lst, notes=...)`): on the row at that address in `text` and `source`, on its `entry` line in `info`; never bytes |
 
-Methods: `starts()` (bool mask), `primary()`, `code_bytes()` (cloudchaymber
+Methods: `starts()` (bool mask), `primary()`, `code_bytes()` (deity-informant-analysis
 `instruction_bytes`, sized by fetched forms), `edges(calls=False, returns=False)`, `exits(entry)`,
 `line_of(pc)`, `lines()` (`[[row, pc]]`), `counts()`, `load_address(addr)` (where the byte
 listed at `addr` was loaded: elsewhere only in a copied span).
@@ -133,13 +133,13 @@ listed at `addr` was loaded: elsewhere only in a copied span).
 `edges()` is `{(pc, next)}`: each instruction's static successors (a `JSR` falls through to its
 return site; both branch sides, a proven-unreachable side's target undecoded) and resolved
 computed transfers. `calls=True` adds each `JSR` to its static target; `returns=True` adds each
-`RTS` reached from a called routine to its callers' return sites (cloudchaymber
+`RTS` reached from a called routine to its callers' return sites (deity-informant-analysis
 `flow.graph.return_edges`: a nested `JSR` continues at its return site). `exits(entry)` is the
 sorted `RTS` pcs reached from `entry` the same way. `descend(prune=False)` keeps both sides of a
 forced branch decoded.
 
 `Insn`: `pc op mn mode size operand ref target succ forms illegal canonical via`, `end`,
-`shape()`; `mode` is cloudchaymber's, `succ` `flow.graph.successors`'.
+`shape()`; `mode` is deity-informant-6502's, `succ` `flow.graph.successors`'.
 
 `Klass`: `OPCODE OPERAND DATA SMC_OPCODE SMC_OPERAND UNRUN TABLE VECTOR OVERLAP IO ROM EXECUTED
 LOADED`, `UNKNOWN` = 0.
@@ -167,7 +167,7 @@ under the bank at the instruction. A name stands for one address (docs/rules.md,
 - `dj.Project.load(*paths)`: a program's annotations, and `dj.source(lst, project=notes, known=None)`:
   source documented with them; see [annotations.md](annotations.md).
 - `dj.analyse(lst, project, entries=(), *, progress=False)` and `dj.explain(lst, project, names=None, found=None)`:
-  what cloudchaymber's analyses add to those annotations, as `dj.source`'s `known`; see
+  what deity-informant-analysis's analyses add to those annotations, as `dj.source`'s `known`; see
   [annotations.md](annotations.md), *Derived facts*.
 - `dj.source(lst, cpu="6510", notes=True, dialect="acme", prefix=None)` and `dj.roundtrip(lst, text=None, image=None, dialect="acme")`: ACME
   source, and its assembly by `jennings.acme.Acme` compared with every span (`RoundTripError`);
@@ -259,7 +259,7 @@ raise `LoadError`, which is reported as a usage error:
 
 ## Call continuations and section metadata
 
-For a callee editing a JSR frame, descent uses cloudchaymber's value-set step
+For a callee editing a JSR frame, descent uses deity-informant-analysis's value-set step
 with the call's two return bytes and unknown register and flag inputs. A loop
 can scan a terminator, count down a length, or carry the pointer across a page.
 An RTS resumes at the restored word plus one. When both bytes have been

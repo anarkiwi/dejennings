@@ -1,4 +1,4 @@
-"""Recursive descent from entries and oracle facts, on cloudchaymber's per-instruction flow,
+"""Recursive descent from entries and oracle facts, on the analysis provider's per-instruction flow,
 computed-transfer resolution and unreachable branch sides, following the CPU port's banking."""
 
 from __future__ import annotations
@@ -6,11 +6,11 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 import numpy as np
-from cloudchaymber.flow.graph import LEN
-from cloudchaymber.frontier import unreachable
-from cloudchaymber.isa import ILLEGAL_OPCODES, is_rmw, is_store
-from cloudchaymber.vsa import FALLTHRU, TAKEN, bits
-from cloudchaymber.vsa.resolve import Tables
+from deity_informant_6502.isa import ILLEGAL_OPCODES, is_rmw, is_store
+from deity_informant_analysis.flow.graph import LEN
+from deity_informant_analysis.frontier import unreachable
+from deity_informant_analysis.vsa import FALLTHRU, TAKEN, bits
+from deity_informant_analysis.vsa.resolve import Tables
 from tqdm import tqdm
 
 from . import c64
@@ -202,7 +202,7 @@ def _is_return(m, pc, t):
 # pylint: disable-next=too-many-locals
 def _resolve(st, oracle, roots, image, resolve, resolvers, extents_cells):
     """``(resolved, facts, unresolved)`` of the computed transfers: each one's table targets
-    (cloudchaymber's table resolution, backward from the entries) with the oracle's edges,
+    (the analysis provider's table resolution, backward from the entries) with the oracle's edges,
     ``facts`` the oracle's edges no table gives, then the ``resolvers``; each new target
     decoded."""
     resolved, facts, unresolved, done = {}, set(), set(), set()
@@ -373,7 +373,7 @@ def _vectors(sp, m, insns, preds, const, bank):
 
 
 def _prune(st, roots, resolved, oracle):
-    """``{(branch, target): why}`` of the branch sides cloudchaymber proves unreachable,
+    """``{(branch, target): why}`` of the branch sides the analysis proves unreachable,
     over the decoded code taken as the code that runs."""
     starts = set(st.insns)
     edges = flow_edges(st.insns, resolved, sides=False)

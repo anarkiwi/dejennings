@@ -4,8 +4,8 @@ given roots, and the data spans with the names they start at."""
 from __future__ import annotations
 
 import numpy as np
-from cloudchaymber.flow.graph import LEN
-from cloudchaymber.isa import ILLEGAL_OPCODES, OPCODES
+from deity_informant_analysis.flow.graph import LEN
+from deity_informant_6502.isa import ILLEGAL_OPCODES, OPCODES
 
 from .model import Extent
 from .xref import Xref, resolved, xrefs

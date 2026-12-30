@@ -268,7 +268,7 @@ class Project:
     def check(self, lst=None, names=None, constants=()):
         """What is wrong with the annotations, one line each: their shape and prose, and with
         ``lst`` its bytes, instructions, callers and unnamed data, and which of ``constants``
-        (cloudchaymber's, of its code) a variable cannot hold. ``names`` replaces
+        (the analysis provider's, of its code) a variable cannot hold. ``names`` replaces
         :meth:`names`."""
         names = self.names() if names is None else names
         out = [*self._schema(names)]

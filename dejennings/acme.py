@@ -8,8 +8,8 @@ from importlib import import_module
 from typing import Mapping
 
 import numpy as np
-from cloudchaymber.isa import ILLEGAL_OPCODES, OPCODES
-from cloudchaymber.masks import mask
+from deity_informant_6502.isa import ILLEGAL_OPCODES, OPCODES
+from deity_informant_analysis.masks import mask
 from jennings.acme import Acme
 from jennings.kickass import Kick
 
@@ -31,7 +31,7 @@ _INDENT = " " * 8
 
 def _native(names, absent=()):
     """``{opcode: mnemonic}`` of the undocumented opcodes an assembler encodes back, ``names``
-    those it calls otherwise than cloudchaymber."""
+    those it calls otherwise than deity_informant_6502."""
     named = {op: OPCODES[op][0] for op in ILLEGAL_OPCODES if op not in absent}
     return {op: names.get(op, names.get(mn, mn.lower())) for op, mn in named.items()}
 
@@ -278,7 +278,8 @@ def differences(got, want, spans=None):
     two images differ, ``None`` for a byte its image does not load."""
     a, b = got.loaded(), want.loaded()
     at = np.flatnonzero(
-        ((a != b) | a & (got.mem != want.mem)) & (True if spans is None else mask(spans))
+        ((a != b) | a & (got.mem != want.mem))
+        & (True if spans is None else mask(spans, size=65536))
     )
     return [
         (k, *(int(i.mem[k]) if held[k] else None for i, held in ((got, a), (want, b))))

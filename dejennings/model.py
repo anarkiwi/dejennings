@@ -47,7 +47,7 @@ class Oracle:
     """Run facts as plain data, every field optional: ``executed`` starts, ``edges``
     ``(pc, next)``, ``fetches`` ``{address: values fetched}``, ``accesses``
     ``{(pc, store): addresses}``, dynamic ``entries`` and ``entry_kinds`` ``{pc: kind}`` (``irq``,
-    ``nmi``) of them; awhbitahl's shapes, never imported."""
+    ``nmi``) of them; deity_informant_evidence's shapes, never imported."""
 
     executed: frozenset = frozenset()
     edges: frozenset = frozenset()
@@ -160,7 +160,7 @@ class Copy:
 
 @dataclass(frozen=True)
 class Insn:
-    """One decoded instruction: cloudchaymber ``mode``, ``ref`` the address its operand
+    """One decoded instruction: deity_informant_6502 ``mode``, ``ref`` the address its operand
     names, ``target`` its static transfer, ``succ`` flow.graph's successors, ``forms`` the
     fetched opcodes, ``canonical`` ACME encodes it back, ``via`` transfers resolved here."""
 
@@ -260,7 +260,7 @@ class Listing:  # pylint: disable=too-many-instance-attributes
     def code_bytes(self):
         """bool [65536]: the bytes of every decoded instruction, sized by each fetched form."""
         # pylint: disable-next=import-outside-toplevel
-        from cloudchaymber.flow.graph import instruction_bytes
+        from deity_informant_analysis.flow.graph import instruction_bytes
 
         return instruction_bytes(self.mem, self.starts(), dict(self.fetches))
 

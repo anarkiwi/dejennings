@@ -6,7 +6,7 @@ from __future__ import annotations
 from functools import lru_cache
 
 import numpy as np
-from cloudchaymber.masks import mask
+from deity_informant_analysis.masks import mask
 from vagrant_moses import memmap as mm
 from vagrant_moses import regnames
 from vagrant_moses.kernal import JUMP_TABLE
@@ -64,7 +64,7 @@ def region(addr, bits):
 
 def io_mask():
     """bool [65536]: the I/O window vagrant-moses treats as volatile (never constant data)."""
-    return mask(mm.VOLATILE)
+    return mask(mm.VOLATILE, size=65536)
 
 
 @lru_cache(maxsize=None)

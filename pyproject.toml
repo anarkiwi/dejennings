@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "dejennings"
-version = "0.14.0"
+version = "0.15.0"
 description = "A smart 6502/6510 disassembler for the C64: linear sweep and recursive descent from entries and run facts, byte classes, banking, labels, cross references, text and ACME source that reassembles byte-identically."
 readme = "README.md"
 requires-python = ">=3.12"
@@ -20,9 +20,10 @@ classifiers = [
     "Topic :: Software Development :: Disassemblers",
 ]
 dependencies = [
-    "cloudchaymber>=0.23.0",
-    "jennings>=0.56.0",
-    "vagrant-moses>=0.59.0",
+    "deity-informant-6502>=0.2.0,<0.3",
+    "deity-informant-analysis[nmos]>=0.2.0,<0.3",
+    "jennings>=0.59.0",
+    "vagrant-moses>=0.70.0",
     "numpy>=1.23",
     "tqdm>=4.60",
 ]

@@ -4,8 +4,8 @@ py65-compatible instruction text jennings' ``Disassembler`` gave."""
 from __future__ import annotations
 
 import numpy as np
-from cloudchaymber.flow.graph import LEN, STOPS, successors
-from cloudchaymber.isa import ILLEGAL_OPCODES, MODE_TOKEN, OPCODES, s8
+from deity_informant_analysis.flow.graph import LEN, STOPS, successors
+from deity_informant_6502.isa import ILLEGAL_OPCODES, MODE_TOKEN, OPCODES, s8
 from jennings.acme import canonical
 
 from .model import Insn

@@ -9,7 +9,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 import numpy as np
-from cloudchaymber.masks import mask
+from deity_informant_analysis.masks import mask
 from vagrant_moses.kernal import sys_addr
 
 from .c64 import DEFAULT_PORT
@@ -67,7 +67,7 @@ class Image:
 
     def loaded(self):
         """bool [65536]: the bytes some segment holds."""
-        return mask(self.segments)
+        return mask(self.segments, size=65536)
 
     def entry(self, addr, why, port=None):
         """Add entry ``addr`` (``why`` names it) taken with ``$01`` = ``port``."""

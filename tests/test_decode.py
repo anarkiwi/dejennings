@@ -3,7 +3,7 @@ from pathlib import Path
 
 import numpy as np
 import pytest
-from cloudchaymber.isa import OPCODES
+from deity_informant_6502.isa import OPCODES
 
 from dejennings import decode, insn_text
 from dejennings.decode import CANONICAL, as_image

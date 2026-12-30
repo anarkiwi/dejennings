@@ -3,11 +3,11 @@
 from copy import copy
 from dataclasses import replace
 
-from cloudchaymber.flow.graph import LEN, return_edges
-from cloudchaymber.flow.semantics import role
-from cloudchaymber.isa import ILLEGAL_OPCODES
-from cloudchaymber.vsa import is_single, step
-from cloudchaymber.vsa.resolve import View, unknown
+from deity_informant_6502.isa import ILLEGAL_OPCODES
+from deity_informant_analysis.flow.graph import LEN, return_edges
+from deity_informant_analysis.flow.semantics import role
+from deity_informant_analysis.vsa import is_single, step
+from deity_informant_analysis.vsa.resolve import View, unknown
 
 
 class _Unknown(Exception):
