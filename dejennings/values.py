@@ -1,10 +1,10 @@
 """Static values stored to the cells dejennings tracks (the CPU port and the interrupt
-vectors), by cloudchaymber's replay of the straight-line code before each store."""
+vectors), by the analysis provider's replay of the straight-line code before each store."""
 
 from __future__ import annotations
 
-from cloudchaymber.isa import is_rmw, is_store
-from cloudchaymber.vsa.resolve import replay
+from deity_informant_analysis.vsa.resolve import replay
+from deity_informant_6502.isa import is_rmw, is_store
 
 __all__ = ["DEPTH", "chain", "stored_values"]
 

@@ -5,7 +5,7 @@ import shutil
 import subprocess
 
 import pytest
-from cloudchaymber.flow.graph import LEN
+from deity_informant_analysis.flow.graph import LEN
 from conftest import prg_bytes
 from test_copies import RELOCATED
 

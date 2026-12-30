@@ -4,7 +4,7 @@ How dejennings decides what is code, what it is called and how it is written out
 
 ## Decoding
 
-- Lengths, stops and successors are cloudchaymber's (`flow.graph.LEN`, `STOPS`, `successors`).
+- Lengths, stops and successors are deity-informant-analysis's (`flow.graph.LEN`, `STOPS`, `successors`).
   `BRK`, `RTI`, `RTS`, `JMP (ind)` and `JAM` have no static successor; `JMP abs` goes to its
   target; a `JSR` to its callee and its return site. Decoding wraps at `$FFFF`.
 - Illegal opcodes decode as their mnemonics.
@@ -23,16 +23,16 @@ How dejennings decides what is code, what it is called and how it is written out
   A decoded store writes the chips, not the RAM under them, where every port value reaching it
   maps I/O at its operand; where the port is unknown it may write either.
 - Computed transfers (`JMP (ind)`, RTS/RTI dispatch, patched operands) take the oracle's edges
-  first; then `cloudchaymber.vsa.resolve.Tables` over constant memory (the loaded image minus
+  first; then `deity_informant_analysis.vsa.resolve.Tables` over constant memory (the loaded image minus
   the I/O window and written bytes), keeping only targets that decode a documented opcode other
   than `BRK`, are not written, are not a table byte and are loaded; then the `resolvers`.
   A transfer with no target is listed in `unresolved`, never guessed. A plain `RTS`/`RTI` is a
   return, not a computed transfer.
-- Unreachable sides (`prune`, on by default): `cloudchaymber.frontier.unreachable` over the decoded
+- Unreachable sides (`prune`, on by default): `deity_informant_analysis.frontier.unreachable` over the decoded
   code, with the
   oracle's stores and every decoded store's possible targets (an indexed store's 256 bytes) as
   variable memory and nothing else held fixed. The sides it proves no path takes are left
-  undecoded and reported in `unreachable`, with cloudchaymber's reason. Executed sides are never
+  undecoded and reported in `unreachable`, with deity-informant-analysis's reason. Executed sides are never
   candidates.
 
 ## Banking and the C64
@@ -41,7 +41,7 @@ How dejennings decides what is code, what it is called and how it is written out
   read (`vagrant_moses.memmap.banking`). Each start carries the set of port values reaching
   it: entries take the port they are given (otherwise `$37`, or `$34` for an entry whose loaded
   byte lies under I/O), a store to `$01` sets the values
-  cloudchaymber's value-set step gives over the straight-line code before it (any value when
+  deity-informant-analysis's value-set step gives over the straight-line code before it (any value when
   unknown or on a store to `$00`), calls return through `flow.graph.return_edges`.
 - A transfer into ROM under its bank is external (`rom`), named from the KERNAL jump table and
   not followed unless `follow_rom` (which decodes the image's bytes there: overlay the ROM to

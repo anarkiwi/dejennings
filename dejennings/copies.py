@@ -6,7 +6,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 import numpy as np
-from cloudchaymber.masks import mask
+from deity_informant_analysis.masks import mask
 
 __all__ = ["RunView", "run_view"]
 
@@ -36,14 +36,18 @@ class RunView:
         a span of its own."""
         if not self.placed:
             return spans
-        out = mask(spans) & ~mask([(c.src, c.src + c.n) for c in self.placed]) & ~self.runs
+        out = (
+            mask(spans, size=65536)
+            & ~mask([(c.src, c.src + c.n) for c in self.placed], size=65536)
+            & ~self.runs
+        )
         return sorted(_runs(out) + [(c.dst, c.dst + c.n) for c in self.placed])
 
 
 def _conflicts(copies, segments):
     """The copies whose run range meets a span left after taking the candidates' sources
     away from ``segments``, or another candidate's run range."""
-    left = mask(segments) & ~mask([(c.src, c.src + c.n) for c in copies])
+    left = mask(segments, size=65536) & ~mask([(c.src, c.src + c.n) for c in copies], size=65536)
     count = np.zeros(0x10001, np.int64)
     for c in copies:
         count[c.dst] += 1
@@ -58,7 +62,7 @@ def run_view(m, segments, copies):
     rendered yet). A copy is not placed where its source is not loaded or its run range meets
     another rendered span or copy."""
     copies = tuple(dict.fromkeys(copies))
-    loaded = mask(segments) if segments is not None else np.ones(0x10000, bool)
+    loaded = mask(segments, size=65536) if segments is not None else np.ones(0x10000, bool)
     out = {c for c in copies if not loaded[c.src : c.src + c.n].all()}
     while True:
         more = _conflicts([c for c in copies if c not in out], segments or [])

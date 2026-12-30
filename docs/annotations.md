@@ -112,7 +112,7 @@ known = dj.explain(lst, notes, found=found)   # Known
 text = dj.source(lst, project=notes, known=known)
 ```
 
-`analyse(lst, project, entries=(), *, progress=False)` runs cloudchaymber's analyses on the
+`analyse(lst, project, entries=(), *, progress=False)` runs deity-informant-analysis's analyses on the
 instructions of `lst`: `patches` are the project's patched instructions joined with those some
 store names alone, `code` the `Definitions` of its registers. `entries` are where the program is
 started; code they do not lead to is run from any state. The I/O area is no memory to code outside

@@ -5,7 +5,8 @@ file declares and from run facts, byte classes (code, operand, data, self-modifi
 tables, I/O), CPU-port banking, hardware and KERNAL names, cross references, and text or ACME
 source that jennings' assembler turns back into the same bytes.
 
-It sits above cloudchaymber (instruction flow, value sets, resolution and unreachable branch sides),
+It sits above deity-informant-6502 (instructions),
+deity-informant-analysis (instruction flow, value sets, resolution and unreachable branch sides),
 jennings (the ACME assembler) and vagrant-moses (the C64 memory map), as described in
 deity-informant's [docs/stack.md](https://github.com/anarkiwi/deity-informant/blob/main/docs/stack.md).
 Run facts and memory extents enter as plain data.
@@ -49,7 +50,7 @@ lst = dj.descend(img, oracle=dj.Oracle(executed=..., edges=...), extents=[dj.Ext
 - [docs/annotations.md](docs/annotations.md): names, notes, records and checks of a program as TOML.
 - [docs/rules.md](docs/rules.md): how descent, banking, overlaps, data rows and ACME source are decided.
 - [docs/design.md](docs/design.md): place in the stack, what each consumer's own disassembler
-  maps to, and the gaps in cloudchaymber and vagrant-moses.
+  maps to, and the gaps in deity-informant-analysis and vagrant-moses.
 
 ## Development
 

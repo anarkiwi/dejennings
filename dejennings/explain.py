@@ -7,10 +7,10 @@ from __future__ import annotations
 from bisect import bisect_right
 from typing import NamedTuple
 
-from cloudchaymber.flow.conditions import Definitions, variable
-from cloudchaymber.flow.interfaces import interfaces
-from cloudchaymber.isa import mnemonic
-from cloudchaymber.vsa import smc
+from deity_informant_6502.isa import mnemonic
+from deity_informant_analysis.flow.conditions import Definitions, variable
+from deity_informant_analysis.flow.interfaces import interfaces
+from deity_informant_analysis.vsa import smc
 from vagrant_moses import memmap as mm
 from vagrant_moses import regnames
 from vagrant_moses.kernal import CALL_REGISTERS
@@ -40,7 +40,7 @@ _CASES = 3
 
 class Findings(NamedTuple):
     """The analyses of a listing: ``patches`` ``{table: {pc: patch}}``, the project's with what
-    was found, and ``code``, the cloudchaymber ``Definitions`` of its instructions."""
+    was found, and ``code``, the ``Definitions`` of its instructions."""
 
     patches: dict
     code: Definitions
@@ -176,7 +176,7 @@ def _complex(expr):
 
 
 class Prose:
-    """Words for cloudchaymber's conditions: ``names`` ``{address: name}``, ``blocks`` those that
+    """Words for branch conditions: ``names`` ``{address: name}``, ``blocks`` those that
     name what follows them in ``spans`` too, ``enums`` ``{variable: {value: name}}``."""
 
     def __init__(self, names, blocks, enums, spans=((0, 0x10000),)):
@@ -191,7 +191,7 @@ class Prose:
         return "%s_$%X" % (self.blocks[self.starts[k - 1]], a - self.starts[k - 1])
 
     def switch(self, of):
-        """A cloudchaymber ``Switch`` as a table of its cases."""
+        """A ``Switch`` as a table of its cases."""
         enum = self.enums.get(of.variable, {})
         rows = [("case " + enum.get(value, "$%02X" % value), to) for value, _, to in of.cases]
         rows.append(("default", of.default))
@@ -240,7 +240,7 @@ class Prose:
         return words if carry[1] == neutral else "%s %s 1" % (words, sign)
 
     def text(self, expr):
-        """An expression of cloudchaymber's as an operand."""
+        """An expression of the analysis provider's as an operand."""
         kind, *args = expr
         if kind == "const":
             return "$%02X" % args[0]

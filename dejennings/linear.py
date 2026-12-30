@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import numpy as np
-from cloudchaymber.flow.graph import LEN
+from deity_informant_analysis.flow.graph import LEN
 
 from .build import build
 from .decode import as_image, decode
@@ -30,7 +30,7 @@ def sweep(m, lo, hi, starts=None, data=None):
 
 def linear(mem, lo=None, hi=None, *, starts=None, data=(), extents=(), names=None, labeler=None):
     """The listing of a sweep of ``[lo, hi)`` (default: an :class:`~dejennings.load.Image`'s
-    segments, else all 64 KiB); ``data`` ``[lo, hi)`` ranges and ``extents`` stay data."""
+    segments, else the full address space). Ranges in ``data`` and ``extents`` stay data."""
     img = mem if isinstance(mem, Image) else None
     m = img.mem if img is not None else as_image(mem)
     if lo is not None:

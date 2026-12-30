@@ -2,9 +2,9 @@
 
 from copy import copy
 
-from cloudchaymber.isa import ILLEGAL_OPCODES, INDEX_REG
-from cloudchaymber.vsa import TOP8, bits, is_single, step
-from cloudchaymber.vsa.resolve import View, unknown
+from deity_informant_6502.isa import ILLEGAL_OPCODES, INDEX_REG
+from deity_informant_analysis.vsa import TOP8, bits, is_single, step
+from deity_informant_analysis.vsa.resolve import View, unknown
 
 
 class _Mapped(View):

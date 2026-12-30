@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import re
 
-from cloudchaymber.isa import s8
+from deity_informant_6502.isa import s8
 
 from .c64 import DEFAULT_PORT
 from .space import space

@@ -6,13 +6,12 @@ dejennings owns disassembly: an image (plus optional run facts, extents and symb
 instructions, byte classes, labels and cross references, rendered as text and as ACME source
 with a proven round trip, and the disassembling CLI. It decides nothing about what code does:
 successors, lengths, value sets, computed targets and unreachable branch sides are
-cloudchaymber's; the C64's memory map, banking, register names and volatile window are
+deity-informant-analysis's; the C64's memory map, banking, register names and volatile window are
 vagrant-moses'; the assembler is jennings'. It runs code only in `dejennings trace`, on
-jennings' 6510. It never imports awhbitahl or darc-cyty: their facts and extents arrive as
-`Oracle` and `Extent` plain data. awhbitahl's `coverage.listing.Listing` is meant to sit on top
-of `descend` and `text`, keeping its coverage sidecar.
+jennings' 6510. Facts and extents enter as plain `Oracle` and `Extent` data.
+A coverage client can use `descend` and `text` with its own sidecar.
 
-The descent driver is dejennings' (`descend.py`), built on cloudchaymber's per-instruction
+The descent driver is dejennings' (`descend.py`), built on deity-informant-analysis's per-instruction
 primitives: `flow.graph.LEN`/`STOPS`/`successors`/`return_edges`/`instruction_bytes`,
 `vsa.step`, `vsa.resolve.Tables`, `frontier.unreachable`.
 
@@ -34,7 +33,7 @@ primitives: `flow.graph.LEN`/`STOPS`/`successors`/`return_edges`/`instruction_by
 | `carry` | `carry`, `agree`: two builds aligned by opcode stream |
 | `project` | `Project`: annotation tables as names, extents and prose, and their checks |
 | `document` | source written out with a project: scopes, records, data rows, equates, map |
-| `explain` | what cloudchaymber's analyses of the listing add to a project, in words |
+| `explain` | what deity-informant-analysis's analyses of the listing add to a project, in words |
 | `patterns` | `find`: masked byte patterns with byte and word captures |
 | `graph` | inbound edges (`callers`), `reachable`, `data_spans` and `unnamed` |
 | `xref`, `info`, `trace`, `cli` | cross references, the summary, traced calls, the CLI |
@@ -55,22 +54,22 @@ feature. unitracker-* are out of scope.
 | jennings | `image.read_labels` (ACME list, ld65, `name=`), `Image` spans | `labels.read_symbols()`; `load.Image` segments and overlays |
 | awhbitahl | `coverage.listing.Listing.disassemble` (`_walk`, `_resolve`, executed forced starts, dynamic edges, IRQ entries, `tables`, `names`, `inside`, `ranges`) | `descend(mem, entries, oracle=, extents=, inside=, names=)`; `Listing.lines()`, `edges()`, `resolved`, `facts`; `text()` |
 | awhbitahl | `tools/cover_sites.py` linear text of a RAM dump | `linear(mem, lo, hi)` + `text()` |
-| awhbitahl | `facts.LENGTH` | cloudchaymber `flow.graph.LEN` |
+| awhbitahl | `facts.LENGTH` | deity-informant-analysis `flow.graph.LEN` |
 | pysidtracker | `disasm.disassemble`, `entry_labels`, rows `(addr, raw, text)` | `linear(image)` of the `Image` `jennings-handler` builds: INIT/PLAY labels from the header; `Listing.rows` |
 | pysidtracker | `variants._decode`/`_disassembler` normalised instructions | `decode(m, pc).shape()`, `insn_text` |
-| pysidtracker | `relocate.walk_code` (descent in `[lo, hi)`, forced `CLC;BCC`-style branches end paths) | `descend(..., inside=[(lo, hi)])`: forced sides proven unreachable by cloudchaymber, on by default |
+| pysidtracker | `relocate.walk_code` (descent in `[lo, hi)`, forced `CLC;BCC`-style branches end paths) | `descend(..., inside=[(lo, hi)])`: forced sides proven unreachable by deity-informant-analysis, on by default |
 | pysidtracker | `relocate_operands` relocation operands | `Listing.primary()` `Insn.size == 3` and `Insn.operand`; `Klass.OPERAND` |
 | pysidtracker | `codescan` masked byte patterns | `find`/`Pattern`/`Match` (`??`, `{name}`, `{name:w}`); `SitePattern` and player signatures stay in pysidtracker |
 | pysidtracker | `bytegrammar` byte-stream grammars | stays (data grammars); `Listing.klass` delimits code from data for it |
 | pysidtracker | `paths.StaticCode` (static CFG, normalised forms, written operands as data) | `descend(inside=, prune=False, resolve=False)`, `Listing.edges(calls=True, returns=True)`, `Listing.exits(entry)`, `Insn.shape()`, `Klass.SMC_OPERAND` |
-| pysidtracker | `pathfuzz` `OP_LEN`, data masks | cloudchaymber `flow.graph.LEN`; `Listing.klass & Klass.DATA` |
-| pysidtracker | `mos6502.OP_LEN`, `disasm_len` | cloudchaymber `flow.graph.LEN` |
+| pysidtracker | `pathfuzz` `OP_LEN`, data masks | deity-informant-analysis `flow.graph.LEN`; `Listing.klass & Klass.DATA` |
+| pysidtracker | `mos6502.OP_LEN`, `disasm_len` | deity-informant-analysis `flow.graph.LEN` |
 | gravity-inversion | `tools/disasm.py` (coverage run, `Listing`, `instruction_bytes`, one-way branches) | `descend(img, oracle=Oracle(certified facts))`, `Listing.code_bytes()`, `Listing.unreachable` |
 | gravity-inversion | `copies.instructions` (regex over listing text) | `Listing.primary()`: structured `Insn` (pc, size, mnemonic, `operand_text`) |
 | gravity-inversion | `ledger` (unrun code candidates, `Disassembler` on left-overs) | `Klass.UNRUN`, unclassed bytes, `linear` over left-over spans |
 | gravity-inversion | `entries` (`JMP` slot tables beside init/play, vectors) | pysidtracker's SID `Image` (`slot` entries); `Listing.vectors` |
 | gravity-inversion | `relocate` (operand cells by `LEN`) | `Klass.OPERAND`, `Insn.operand` |
-| deity-informant | `cgen.regions` / `cgen.facts` code bytes and successors | `Listing.code_bytes()` is the same `instruction_bytes`; DI lifts from facts and keeps cloudchaymber's primitives; it imports dejennings only for `insn_text` |
+| deity-informant | `cgen.regions` / `cgen.facts` code bytes and successors | `Listing.code_bytes()` is the same `instruction_bytes`; DI lifts from facts and keeps deity-informant-analysis's primitives; it imports dejennings only for `insn_text` |
 | deity-informant | `smc/space.py` (SMC feature space) | not disassembly; `Klass.SMC_OPCODE`/`SMC_OPERAND` and `Insn.forms` are its decoded inputs |
 | sentinel-solver | `driver/disasm.py` `listing` (pc, text) over in-play RAM | `linear(ram, start, end)` rows + `insn_text` |
 | stairclymer | `__main__` text of a found sequence | `insn_text` |
@@ -98,7 +97,7 @@ feature. unitracker-* are out of scope.
 | awhbitahl | `coverage.listing.Listing.disassemble` becomes `dejennings.descend(mem, entries, oracle=Oracle(from the coverage map), extents=tables, inside=, names=)` + `text()`, the `.jcov` sidecar from `Listing.lines()`/`edges()`; `cover_sites` uses `linear`; `facts.LENGTH` goes |
 | pysidtracker | `disasm.disassemble` and `variants._disassembler` call `linear`/`insn_text`; `relocate.walk_code` calls `descend(inside=[(lo, hi)])`; `OP_LEN` becomes `LEN` |
 | gravity-inversion | `tools/disasm.py` calls `descend` with an `Oracle` from certified facts; `copies.instructions` reads `Listing.primary()` |
-| deity-informant | `insn_text` only: it keeps cloudchaymber's primitives (`cgen.facts.LEN` to `flow.graph.LEN` is a cloudchaymber change) |
+| deity-informant | `insn_text` only: it keeps deity-informant-analysis's primitives (`cgen.facts.LEN` to `flow.graph.LEN` is a deity-informant-analysis change) |
 | sentinel-solver | `driver/disasm.py` `listing` calls `linear` and `insn_text` |
 | stairclymer | `__main__` calls `insn_text` |
 | vagrant-moses | `tools/mtrace.py` calls `insn_text(upper=True)` (a dev/tool dependency, since dejennings depends on vagrant-moses) |
@@ -109,11 +108,11 @@ feature. unitracker-* are out of scope.
 
 ## Gaps
 
-cloudchaymber 0.13.0 has primitives dejennings does not use yet: `frontier.unreachable_static`
+deity-informant-analysis has primitives dejennings does not use yet: `frontier.unreachable_static`
 (decoded starts, the stored set declared)
 and `flow.graph.successors(op=)` (in place of a private copy of the image per fetched form).
-Proving any side of a code group unreachable costs cloudchaymber's full range analysis of
-that group (`flow.solve`, native since cloudchaymber 0.16.0), so asking about fewer sides
+Proving any side of a code group unreachable costs deity-informant-analysis's full range analysis of
+that group (`solve`), so asking about fewer sides
 (`only=`) saves little. `tools/bench.py` times cold descents over a seeded HVSC sample and compares two
 runs' listings.
 

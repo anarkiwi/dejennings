@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from cloudchaymber.isa import is_read, is_rmw, is_store
+from deity_informant_6502.isa import is_read, is_rmw, is_store
 
 from .space import space
 
