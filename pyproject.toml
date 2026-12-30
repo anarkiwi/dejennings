@@ -23,7 +23,7 @@ dependencies = [
     "deity-informant-6502>=0.2.0,<0.3",
     "deity-informant-analysis[nmos]>=0.2.0,<0.3",
     "jennings>=0.59.0",
-    "vagrant-moses>=0.70.0",
+    "vagrant-moses>=0.69.0",
     "numpy>=1.23",
     "tqdm>=4.60",
 ]
